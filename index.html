@@ -163,7 +163,7 @@ input[type=file]{font-size:14px;width:100%;margin-top:4px}
       <p class="err" id="err"></p>
     </fieldset>
     <fieldset>
-      <legend>View</legend>
+      <legend>Tightness</legend>
       <label class="check"><input type="checkbox" id="pmap"> Pressure map</label>
       <select id="mode" hidden aria-hidden="true">
         <option value="plain">Plain (fastest)</option>
@@ -276,19 +276,19 @@ input[type=file]{font-size:14px;width:100%;margin-top:4px}
    Demo mode changes only these texts; everything else works the same. */
 const TEXT = {
   title_default: 'Silicone Tube Simulator',
-  title_demo: 'Silicone Tube Simulator',
+  title_demo: 'Fleshlight Simulator',
 
   speed_default: 'Speed',
-  speed_demo: 'Speed',
+  speed_demo: 'Thrust Speed',
 
   objectSize_default: 'Object size',
-  objectSize_demo: 'Object size',
+  objectSize_demo: '"Shape" Size',
 
   crossSection_default: 'Cross-section',
-  crossSection_demo: 'Cross-section',
+  crossSection_demo: 'Sleeve',
 
   explanation_default: 'How it works: each half of the cross-section is treated as a ring of silicone revolved around the tube’s centreline, so it has to stretch around its circumference as well as along the slice. The tube sits in a rigid housing: by default its outer surface can slide along the housing (using the friction setting), its left end is held lengthwise but free to move up and down, and a cap stops the right end from moving past the end of the housing; these can be changed under Tube profile. The object is silicone too, with its own hardness, and is pushed through by its centre (tick Rigid for a hard object). Shore 00 hardness is converted to stiffness with approximate published values for platinum silicones; forces are for comparing shapes and designs, not exact values.',
-  explanation_demo: 'Choose a cross-section, then press play to watch the silicone respond as the object passes through. Turn on the pressure map to see where the silicone is squeezed hardest, or press Evaluate to measure a full stroke.',
+  explanation_demo: 'Choose a Sleeve, then press play to watch it respond as the "shape" passes through. Turn on the pressure map to see where the "shape" is squeezed hardest, or press Evaluate to measure variance, tightness, and ease of penetration.',
 };
 // Project opened automatically with ?mode=demo. Over http/https it is read from beside the page.
 // Opened from disk, the browser needs one click: the first time you pick the file, later visits just ask to allow it.
