@@ -1,17 +1,17 @@
 {
   "app": "Silicone Tube Simulator",
   "version": 1,
-  "saved": "2026-11-29T17:19:25.940Z",
+  "saved": "2026-11-29T17:38:44.658Z",
   "settings": {
     "bgCol": "#FFDDF4",
     "texTile": "1",
     "edgeW": "5",
     "texStr": "0.15",
     "edgeCol": "#F8C8DC ",
-    "limL": "0",
+    "limL": "0.585",
     "aa": "3",
     "edge": false,
-    "lim": "6.515",
+    "lim": "6.425",
     "res": "0.065",
     "ppi": "232",
     "wall": "0.5",
@@ -93,12 +93,12 @@
   "object": {
     "preset": null,
     "image": {
-      "name": "side.png",
-      "size": 9541,
-      "lastModified": 1795854704978
+      "name": "thickerside2.png",
+      "size": 13903,
+      "lastModified": 1795973710776
     },
     "length": 6.5
   },
-  "position": 0.635,
+  "position": 2.4349999999999903,
   "positionIs": "object right edge, inches from tube left end"
 }
