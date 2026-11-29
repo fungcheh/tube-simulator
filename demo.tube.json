@@ -1,7 +1,7 @@
 {
   "app": "Silicone Tube Simulator",
   "version": 1,
-  "saved": "2026-11-29T17:06:01.624Z",
+  "saved": "2026-11-29T17:17:48.356Z",
   "settings": {
     "bgCol": "#FFDDF4",
     "texTile": "1",
@@ -86,7 +86,7 @@
   "crossSection": 1,
   "background": null,
   "texture": {
-    "name": "continuous-modern-vector-plexus-texture-repeat-minimal-graphic-optical-repetition-pattern-repetitive-retro-curved-print-islamic-190661264.webp",
+    "name": "texture.webp",
     "size": 88006,
     "lastModified": 1795886691375
   },
