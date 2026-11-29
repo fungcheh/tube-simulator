@@ -1433,11 +1433,12 @@ async function openProject(file, handle, baseUrl) {
     const dir = await kv.get(folderKey(file.name));
     try { if (dir && (await dir.queryPermission({ mode: 'read' })) === 'granted') await searchFolder(dir, missing(), found); } catch (e) {}
   }
-  if (missing().length && !(await findDialog(need, found, file.name, handle))) { say('Project not opened.'); return; }
+  // a project fetched from the server (demo or ?project=) never asks for local files: it opens with what the server has
+  if (missing().length && !baseUrl && !(await findDialog(need, found, file.name, handle))) { say('Project not opened.'); return; }
   await applyProject(p, found);
   projHandle = handle || null; projName = file.name.replace(/\.json$/i, '').replace(/\.tube$/i, '');
   const lost = missing().map(([, m]) => m.name);
-  say(lost.length ? `Opened ${file.name} · missing: ${lost.join(', ')}` : `Opened ${file.name}`, !!lost.length);
+  say(lost.length ? `Opened ${file.name} · missing: ${lost.join(', ')}${baseUrl ? ' (not found next to the project on the server; names are case-sensitive)' : ''}` : `Opened ${file.name}`, !!lost.length);
 }
 async function applyProject(p, found) {
   const s = p.settings || {};
