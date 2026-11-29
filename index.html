@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<!--
+  Silicone Tube Simulator
+  Copyright (c) 2026 fungcheh
+
+  MIT License
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="fungcheh">
+<meta name="license" content="MIT">
+<title>Silicone Tube Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a bench instrument, calm and exact.
+   IDEA: a lab test rig: the tube sits in a viewport like a scope screen, controls below like a rack panel.
+   PICTURE: the live silicone cross-section, ruler and resistance strip, full width at the top.
+   COLOUR and TYPE: steel panel, black ink, white viewport, alarm red for the object marker; Inter Tight + Inter.
+   LAYOUT: viewport first, position slider directly under it, control groups in a wrapping rack. */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#e6eaee,#1f2327);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#4b545c,#9aa4ad);--line:light-dark(#b7c0c8,#343b42);--red:#e8251a;--screen:light-dark(#ffffff,#0f1214)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:600 clamp(24px,3vw,34px)/1.05 "Inter Tight",Inter,sans-serif;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,12px)}
+.proj{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.proj button{min-height:38px}#projMsg{font-size:14px;color:var(--mute)}
+#findBox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10}#findBox[hidden]{display:none}#findBox .card{background:var(--panel);color:var(--ink);border-radius:12px;padding:18px 20px;max-width:560px;width:calc(100% - 32px)}#findBox h2{font:600 20px 'Inter Tight',Inter,sans-serif;margin:0 0 6px}#findBox p{margin:0 0 10px;color:var(--mute);font-size:14px}.frow{display:flex;gap:10px;padding:4px 0}.frow .ok{color:#1a8a3a}.frow .bad{color:var(--red)}#findBox .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#evalOut{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.ehead{display:flex;align-items:center;justify-content:space-between;gap:10px}.ehead h2{font:600 18px 'Inter Tight',Inter,sans-serif;margin:0}#evalGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}.etile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.ek{font-size:13px;color:var(--mute)}.ev{font:600 22px 'Inter Tight',Inter,sans-serif;font-variant-numeric:tabular-nums}.ed{font-size:12px;color:var(--mute);line-height:1.35}#evalChart svg{display:block;max-height:180px}
+.evaluating #pos,.evaluating .dual,.evaluating #play,.evaluating #fsPlay{pointer-events:none;opacity:.5}
+.credit{margin-top:6px;font-size:13px}
+.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+#stat{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums;margin:0}
+.stage{background:var(--screen);border:1px solid var(--line);border-radius:10px;padding:10px 10px 14px}
+.fig{position:relative;width:100%;touch-action:none}
+.fig canvas{display:block;width:100%;height:100%;cursor:grab}
+.fig:fullscreen{background:#fff;width:100vw !important;height:100vh !important}
+.fsbtn{position:absolute;top:6px;right:6px;width:40px;height:40px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:8px;background:rgba(255,255,255,.85);color:#2b3036;border:1px solid #c3cbd2}
+.fsplay{display:none;right:auto;left:6px}.fig:fullscreen .fsplay{display:flex}.fig:fullscreen .fsbtn{top:5px}
+.iconplay{min-width:64px;display:flex;align-items:center;justify-content:center}
+.motion{display:flex;gap:12px;align-items:center;margin-top:6px;padding:0 4px}
+.posrow{position:relative;height:30px;margin-top:2px}
+.motion output{font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap;min-width:10.5em;text-align:right}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+#pos,#lim,#limL{position:absolute;top:0;height:30px;margin:0;padding:0;-webkit-appearance:none;appearance:none;background:transparent}
+.plbl{position:absolute;left:0;top:6px;font-size:12px;color:var(--mute)}
+.dual input{pointer-events:none}
+#limL::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#c3cbd2 var(--a,0px),#2b3036 var(--a,0px),#2b3036 var(--b,100%),#c3cbd2 var(--b,100%))}
+#lim::-webkit-slider-runnable-track{height:6px;background:transparent}
+#limL::-webkit-slider-thumb,#lim::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;pointer-events:auto;cursor:ew-resize;width:18px;height:18px;border-radius:4px;margin-top:-6px;border:0;background:#2b3036 center/18px no-repeat}
+#limL::-webkit-slider-thumb{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9h8' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+#lim::-webkit-slider-thumb{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9h8M9 5v8' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+#limL::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,#c3cbd2 var(--a,0px),#2b3036 var(--a,0px),#2b3036 var(--b,100%),#c3cbd2 var(--b,100%))}
+#lim::-moz-range-track{height:6px;background:transparent}
+#limL::-moz-range-thumb,#lim::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:18px;height:18px;border:0;border-radius:4px;background:#2b3036 center/18px no-repeat}
+#limL::-moz-range-thumb{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9h8' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+#lim::-moz-range-thumb{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9h8M9 5v8' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+#pos::-webkit-slider-runnable-track{height:6px;background:#c3cbd2;border-radius:3px}
+#pos::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--red);margin-top:-6px;border:0}
+#pos::-moz-range-track{height:6px;background:#c3cbd2;border-radius:3px}
+#pos::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--red)}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--screen);border-color:var(--ink);min-width:92px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;font-size:13px;color:var(--mute);margin-top:8px;padding:0 4px}
+.bar{display:inline-block;width:120px;height:10px;border-radius:3px;vertical-align:middle;margin:0 6px;background:linear-gradient(90deg,#ffc0cb,#e30b5d)}
+.adv{margin-top:14px}.adv>summary{cursor:pointer;font:600 16px 'Inter Tight',Inter,sans-serif;padding:10px 4px;min-height:44px;display:flex;align-items:center;gap:8px}.adv>.rack{margin-top:4px}.adv>summary{list-style:none}.adv>summary::-webkit-details-marker{display:none}.adv>summary::before{content:'▸';display:inline-block;width:1em}.adv[open]>summary::before{content:'▾'}
+.rack{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px}
+fieldset{border:1px solid var(--line);background:var(--panel);border-radius:10px;margin:0;padding:12px 14px 14px}
+legend{font:600 15px "Inter Tight",Inter,sans-serif;padding:0 6px}
+label{display:block;font-size:14px;color:var(--mute);margin-top:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1 1 0}
+input[type=number],select{font:16px Inter,sans-serif;width:100%;min-height:40px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--screen);color:var(--ink)}
+input[type=file]{font-size:14px;width:100%;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{min-height:38px;padding:0 10px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--screen)}
+.val{color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink)}
+.check input{width:20px;height:20px;accent-color:var(--red)}
+.note{color:var(--mute);font-size:14px;max-width:80ch;margin:16px 4px 0}
+.err{color:var(--red);font-size:14px;min-height:1em;margin:6px 0 0}
+@media(max-width:600px){.motion{grid-template-columns:auto minmax(0,1fr)}.motion output{grid-column:1/-1;text-align:left}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1 id="pageTitle">Silicone Tube Simulator</h1>
+    <div class="proj">
+      <button id="projOpen" type="button">Open…</button>
+      <button id="projSave" type="button">Save</button>
+      <button id="projSaveAs" type="button">Save as…</button>
+      <input type="file" id="projFile" accept=".json,application/json" hidden>
+      <button id="demoOpen" type="button" hidden></button>
+      <span id="projMsg"></span>
+    </div>
+  </div>
+
+  <section class="stage">
+    <div class="fig" id="fig"><canvas id="cv" aria-label="Simulation view of the silicone tube cross-section"></canvas><button id="fsPlay" class="fsbtn fsplay" type="button" aria-label="Play" title="Play (Space)"></button><button id="fsBtn" class="fsbtn" type="button" aria-label="Full screen" title="Full screen"><svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><path d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg></button></div>
+    <div class="posrow"><span class="plbl">Object</span><input type="range" id="pos" min="0" max="10" step="0.005" value="0" aria-label="Position of the object's right edge along the tube"></div>
+    <div class="posrow dual" id="rangeRow"><span class="plbl">Range</span><input type="range" id="limL" min="0" max="10" step="0.005" value="0" aria-label="Range minimum: nearest the object's right edge may come back to"><input type="range" id="lim" min="0" max="10" step="0.005" value="10" aria-label="Range maximum: farthest the object's right edge may go"></div>
+    <div class="motion">
+      <button id="evalBtn" type="button" title="Run one full stroke from − to + and back, and measure it">Evaluate</button>
+      <button id="play" class="primary iconplay" aria-label="Play" title="Play (Space)"><svg viewBox='0 0 24 24' width='22' height='22' aria-hidden='true'><path d='M7 4.5v15l13-7.5z' fill='currentColor'/></svg></button>
+    </div>
+    <div class="legend">
+      <span id="legend">Pressure: low<span class="bar"></span>high</span>
+      <span>Drag the object or use the slider. The object follows the slider directly.</span>
+    </div>
+    <div id="evalOut" hidden>
+      <div class="ehead"><h2>Evaluation</h2><button id="evalCopy" type="button">Copy data</button></div>
+      <div id="evalGrid"></div>
+      <div id="evalChart"></div>
+      <p id="evalNote" class="note" style="margin:6px 0 0"></p>
+    </div>
+  </section>
+
+  <div class="rack basic">
+    <fieldset>
+      <legend id="lgSpeed">Speed</legend>
+      <label for="spd">Play speed <span class="val" id="spdOut"></span></label>
+      <input type="range" id="spd" min="0.1" max="6" step="0.05" value="1">
+      <label for="res">Quality</label>
+      <select id="res"><option value="0.065">Low</option><option value="0.052" selected>Medium</option><option value="0.04">High</option></select>
+    </fieldset>
+    <fieldset>
+      <legend id="lgSize">Object size</legend>
+      <div class="row">
+        <div><label for="lenNum">Length (in)</label><input type="number" id="lenNum" step="0.01" min="0.05"></div>
+      </div>
+    </fieldset>
+    <fieldset id="xsec">
+      <legend id="lgXsec">Cross-section</legend>
+      <select id="xsSel" aria-label="Cross-section"></select>
+      <div class="row" style="margin-top:8px">
+        <button id="xsAdd" type="button">Add cross-section…</button>
+        <button id="xsRemove" type="button" style="flex:0 0 auto">Remove</button>
+      </div>
+      <input type="file" id="tubeFile" accept="image/*" multiple hidden>
+      <p class="err" id="err"></p>
+    </fieldset>
+    <fieldset>
+      <legend>View</legend>
+      <label class="check"><input type="checkbox" id="pmap"> Pressure map</label>
+      <select id="mode" hidden aria-hidden="true">
+        <option value="plain">Plain (fastest)</option>
+        <option value="live">Live pressure</option>
+        <option value="peak">Peak pressure this run</option>
+      </select>
+    </fieldset>
+  </div>
+
+  <details class="adv">
+    <summary>Advanced</summary>
+  <div class="rack">
+    <fieldset>
+      <legend>Object</legend>
+      <div class="chips" id="presets"></div>
+      <label for="oshore">Object hardness <span class="val" id="oshoreOut"></span></label>
+      <input type="range" id="oshore" min="10" max="106" step="1" value="50">
+      <label class="check"><input type="checkbox" id="rigid"> Rigid (no give)</label>
+      <label for="objFile">Upload a solid-colour shape image</label>
+      <input type="file" id="objFile" accept="image/*">
+      <label for="texFile">Texture pattern image (tiled; shades the object, keeps its colour)</label>
+      <div class="row"><input type="file" id="texFile" accept="image/*"><button id="texClear" type="button" style="flex:0 0 auto">Remove</button></div>
+      <label for="texStr">Texture strength <span class="val" id="texStrOut"></span></label>
+      <input type="range" id="texStr" min="0" max="1" step="0.05" value="0.4">
+      <label for="texTile">Texture tile size <span class="val" id="texTileOut"></span></label>
+      <input type="range" id="texTile" min="0.03" max="1" step="0.01" value="0.15">
+      <label for="len">Size <span class="val" id="sizeOut"></span></label>
+      <input type="range" id="len" min="0.1" max="4" step="0.01" value="0.65">
+      <label for="off">Vertical offset (in, + is up)</label>
+      <input type="number" id="off" step="0.01" value="0">
+    </fieldset>
+
+    <fieldset>
+      <legend>Motion</legend>
+      <label class="check"><input type="checkbox" id="loop" checked> Play in and back out (loop)</label>
+      <div class="row" style="margin-top:10px">
+        <button id="reset">Reset</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Tube material</legend>
+      <label for="shore">Hardness <span class="val" id="shoreOut"></span></label>
+      <input type="range" id="shore" min="10" max="106" step="1" value="20">
+      <label for="fric">Friction (lubricated ≈ 0.05–0.15) <span class="val" id="fricOut"></span></label>
+      <input type="range" id="fric" min="0" max="0.8" step="0.01" value="0.1">
+    </fieldset>
+
+    <fieldset>
+      <legend>View</legend>
+      <label for="smax">Pressure colour scale <span class="val" id="smaxOut"></span></label>
+      <input type="range" id="smax" min="0.1" max="1.5" step="0.05" value="0.5">
+      <label class="check"><input type="checkbox" id="objPr"> Show pressure on the object (rigid only, gold = pressure)</label>
+      <label for="aa">Edge antialiasing <span class="val" id="aaOut"></span></label>
+      <input type="range" id="aa" min="0" max="3" step="1" value="1">
+      <label class="check"><input type="checkbox" id="edge" checked> Show channel edge</label>
+      <label for="edgeW">Channel edge thickness <span class="val" id="edgeWOut"></span></label>
+      <input type="range" id="edgeW" min="0.5" max="8" step="0.25" value="3">
+      <label for="bgCol">Empty space colour (hex like #FFFFFF, or R,G,B)</label>
+      <div class="row"><input type="text" id="bgCol" value="#FFFFFF" spellcheck="false" style="font:16px Inter,sans-serif;min-height:40px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--screen);color:var(--ink)"><span id="bgSw" style="flex:0 0 40px;height:40px;border-radius:8px;border:1px solid var(--line);background:#ffffff"></span></div>
+      <label for="edgeCol">Channel edge colour (hex like #FF00FF, or R,G,B)</label>
+      <div class="row"><input type="text" id="edgeCol" value="#FF00FF" spellcheck="false" style="font:16px Inter,sans-serif;min-height:40px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--screen);color:var(--ink)"><span id="edgeSw" style="flex:0 0 40px;height:40px;border-radius:8px;border:1px solid var(--line);background:#ff00ff"></span></div>
+      <label class="check"><input type="checkbox" id="wire"> Show mesh</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Tube profile</legend>
+      <label for="bgFile">Background image (same size as the profile image)</label>
+      <input type="file" id="bgFile" accept="image/*">
+      <div class="row" style="margin-top:6px">
+        <div><label for="bgOp">Background opacity</label><input type="range" id="bgOp" min="0.1" max="1" step="0.05" value="1"></div>
+        <button id="bgClear" type="button" style="flex:0 0 auto">Remove</button>
+      </div>
+      <div class="row">
+        <div><label for="bgX">Background x offset (px, + right)</label><input type="number" id="bgX" value="0" step="1"></div>
+        <div><label for="bgY">Background y offset (px, + down)</label><input type="number" id="bgY" value="0" step="1"></div>
+      </div>
+      <div class="row">
+        <div><label for="ppi">Pixels per inch</label><input type="number" id="ppi" value="232" step="1" min="10"></div>
+        <div><label for="wall">Extra wall above &amp; below (in)</label><input type="number" id="wall" value="0.5" step="0.05" min="0"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="anchor" checked> Left end held lengthwise (free to move up/down)</label>
+      <label class="check"><input type="checkbox" id="bonded"> Outer surface bonded to housing</label>
+      <label class="check"><input type="checkbox" id="cap" checked> Cap on the right end (open at the channel)</label>
+    </fieldset>
+  </div>
+  </details>
+
+  <p class="note" id="noteText"></p>
+  <p class="note credit">© 2026 fungcheh · Released under the MIT License</p>
+</div>
+
+<div id="findBox" hidden><div class="card">
+  <h2>Find the images</h2>
+  <p>Browsers need your OK before a page can look in a folder. The images are expected in the same folder as the project file.</p>
+  <div class="flist"></div>
+  <div class="btns">
+    <button data-a="folder" class="primary" type="button">Look in the project’s folder…</button>
+    <button data-a="files" type="button">Pick the images…</button>
+    <button data-a="open" type="button">Open</button>
+    <button data-a="cancel" type="button">Cancel</button>
+  </div>
+  <input type="file" id="findFiles" accept="image/*" multiple hidden>
+  <input type="file" id="findFolder" webkitdirectory multiple hidden>
+</div></div>
+<script>
+{
+/* ===== PAGE TEXT =====
+   Each item has a normal version (_default) and a version used when the page is opened with ?mode=demo (_demo).
+   Demo mode changes only these texts; everything else works the same. */
+const TEXT = {
+  title_default: 'Silicone Tube Simulator',
+  title_demo: 'Silicone Tube Simulator',
+
+  speed_default: 'Speed',
+  speed_demo: 'Speed',
+
+  objectSize_default: 'Object size',
+  objectSize_demo: 'Object size',
+
+  crossSection_default: 'Cross-section',
+  crossSection_demo: 'Cross-section',
+
+  explanation_default: 'How it works: each half of the cross-section is treated as a ring of silicone revolved around the tube’s centreline, so it has to stretch around its circumference as well as along the slice. The tube sits in a rigid housing: by default its outer surface can slide along the housing (using the friction setting), its left end is held lengthwise but free to move up and down, and a cap stops the right end from moving past the end of the housing; these can be changed under Tube profile. The object is silicone too, with its own hardness, and is pushed through by its centre (tick Rigid for a hard object). Shore 00 hardness is converted to stiffness with approximate published values for platinum silicones; forces are for comparing shapes and designs, not exact values.',
+  explanation_demo: 'Choose a cross-section, then press play to watch the silicone respond as the object passes through. Turn on the pressure map to see where the silicone is squeezed hardest, or press Evaluate to measure a full stroke.',
+};
+// Project opened automatically with ?mode=demo. Over http/https it is read from beside the page.
+// Opened from disk, the browser needs one click: the first time you pick the file, later visits just ask to allow it.
+const DEMO_PROJECT = 'demo.tube.json';
+/* ===== end of page text ===== */
+const IN = 0.0254, RHO = 1070, NU = 0.47;
+let MS = 400, DAMP = 20;   // quasi-static mass scaling: the motion is slow, so extra inertia lets the solver resolve stiffness
+const DEFAULT_TUBE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAACBgAAAHiAQMAAAByBH81AAAABlBMVEX///8AAP94wDzzAAAC10lEQVR42u3dUUoCQRzH8fmVUG91g7xJ3Sy9Wd4kb5BvCcX2EMgMKLSkMquf7+MqZh//M6YLW4Zy9d0gYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwuDCDIUmSx+bgOkly3xzbJIfv+ttLc8tqd3zWHN8evvN8/wO0d11WP3HR3LI7vOc3nJsDa4EBAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwZnatbvU1vHHFgLPa6FbcyBtcCAAQMGDBgwYMCAAQMGDIrvD66n9ms6c8CAAQMGDDp8b1zFHFgLPa6FTc/nlI6/bMzB//fETewH9kQGDBgwYMCAgb8TJ1nMQY9z8B37wemqr7md2BMlSZIkSZIkSZIkSZIkSZIkSZIkSZIkSZIkSZIk6YQ9DVXvxXXzSg8Gd/Wr8ul6qq4py4ABAwYMGDBgwIBBcc35i20wB9YCAwYMGDBgwIDBRAyez3VOyRyMMHioX5WPzp5xMzJv5sBa6MWg62VjDhgwYMCAAQMGDIrzTOVP55RiDjpZC7f1J4yvYz7ya/3IC/vBqP1gGPXv4a2FMpmvCL03MmDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwmXQYG5oABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwGD6/QCsjY8phbF+xAAAAABJRU5ErkJggg==";
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), fig = $('fig'); window.__mainCtx = ctx;
+
+/* ---------- image helpers ---------- */
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+const fileURL = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+function pixels(im, maxDim) {
+  let w = im.naturalWidth, h = im.naturalHeight, sc = 1;
+  if (maxDim && Math.max(w, h) > maxDim) { sc = maxDim / Math.max(w, h); w = Math.round(w * sc); h = Math.round(h * sc); }
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+  return { w, h, d: x.getImageData(0, 0, w, h).data, sc };
+}
+const isWhite = (r, g, b) => Math.min(r, g, b) > 215 && Math.max(r, g, b) - Math.min(r, g, b) < 40;
+function dominantMask(P) {
+  const { w, h, d } = P, hist = new Map();
+  for (let i = 0; i < w * h; i++) {
+    const r = d[4*i], g = d[4*i+1], b = d[4*i+2];
+    if (d[4*i+3] < 128 || isWhite(r, g, b)) continue;
+    const k = (r >> 4) << 8 | (g >> 4) << 4 | (b >> 4);
+    hist.set(k, (hist.get(k) || 0) + 1);
+  }
+  let best = -1, bc = 0;
+  for (const [k, c] of hist) if (c > bc) { bc = c; best = k; }
+  if (best < 0) return null;
+  const cr = ((best >> 8) & 15) * 16 + 8, cg = ((best >> 4) & 15) * 16 + 8, cb = (best & 15) * 16 + 8;
+  const m = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const r = d[4*i], g = d[4*i+1], b = d[4*i+2];
+    if (d[4*i+3] >= 128 && (r-cr)**2 + (g-cg)**2 + (b-cb)**2 < 8100) m[i] = 1;
+  }
+  return m;
+}
+function solidMask(P) {
+  const { w, h, d } = P, m = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) if (d[4*i+3] >= 128 && !isWhite(d[4*i], d[4*i+1], d[4*i+2])) m[i] = 1;
+  return m;
+}
+function crop(m, w, h, pad) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y*w+x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, W = cw + 2*pad, H = ch + 2*pad, out = new Uint8Array(W * H);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) out[(y+pad)*W + x + pad] = m[(y+y0)*w + x + x0];
+  return { m: out, w: W, h: H, cw, ch, x0, y0 };
+}
+/* exact Euclidean distance transform (Felzenszwalb) */
+function dt1(f, n, d, v, z) {
+  let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q*q) - (f[v[k]] + v[k]*v[k])) / (2*q - 2*v[k]);
+    while (s <= z[k]) { k--; s = ((f[q] + q*q) - (f[v[k]] + v[k]*v[k])) / (2*q - 2*v[k]); }
+    k++; v[k] = q; z[k] = s; z[k+1] = Infinity;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) { while (z[k+1] < q) k++; d[q] = (q - v[k])**2 + f[v[k]]; }
+}
+function edt(feat, w, h) {
+  const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  const g = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = feat(i) ? 0 : 1e20;
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y*w+x]; dt1(f, h, d, v, z); for (let y = 0; y < h; y++) g[y*w+x] = d[y]; }
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y*w+x]; dt1(f, w, d, v, z); for (let x = 0; x < w; x++) g[y*w+x] = d[x]; }
+  for (let i = 0; i < w * h; i++) g[i] = Math.sqrt(g[i]);
+  return g;
+}
+function signedField(m, w, h) {   // negative inside the shape, in pixels
+  const dOut = edt(i => m[i], w, h), dIn = edt(i => !m[i], w, h), s = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) s[i] = m[i] ? -(Math.min(dIn[i], 1e6) - 0.5) : Math.min(dOut[i], 1e6) - 0.5;
+  return s;
+}
+function sample(s, w, h, x, y) {
+  x = Math.max(0, Math.min(w - 1.001, x)); y = Math.max(0, Math.min(h - 1.001, y));
+  const i = x | 0, j = y | 0, fx = x - i, fy = y - j, k = j*w + i;
+  return (s[k]*(1-fx) + s[k+1]*fx)*(1-fy) + (s[k+w]*(1-fx) + s[k+w+1]*fx)*fy;
+}
+
+/* ---------- tube & mesh ---------- */
+let tube = null, obj = null, sim = null, bgImg = null;
+function processTube(P, ppi) {
+  const m = dominantMask(P); if (!m) throw new Error('No coloured silicone found in that image.');
+  const c = crop(m, P.w, P.h, 0); if (!c || c.cw < 20 || c.ch < 10) throw new Error('Silicone area is too small.');
+  // extra solid wall above and below the profile
+  const pp = ppi * P.sc, add = Math.max(0, Math.round((+$('wall').value || 0) * pp)), H2 = c.h + 2*add, m2 = new Uint8Array(c.w * H2);
+  for (let y = 0; y < H2; y++) for (let x = 0; x < c.w; x++) m2[y*c.w + x] = (y < add || y >= add + c.h) ? 1 : c.m[(y - add)*c.w + x];
+  const sdf = signedField(m2, c.w, H2);
+  return { w: c.w, h: H2, sdf, ppi: pp, Win: (c.w - 1) / pp, Hin: (H2 - 1) / pp, geo: { w: P.w, h: P.h, x0: c.x0, y0: c.y0, add } };
+}
+function buildMesh(T, hIn, free, mount) {
+  mount = mount || {};
+  const { w, h, sdf, ppi } = T, hp = hIn * ppi;
+  const cols = Math.max(4, Math.round((w - 1) / hp)), rows = Math.max(2, Math.round((h - 1) / hp));
+  const dx = (w - 1) / cols, dy = (h - 1) / rows, NW = cols + 1, NG = NW * (rows + 1);
+  const X = new Float64Array(NG), Y = new Float64Array(NG);
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { X[j*NW+i] = i*dx; Y[j*NW+i] = j*dy; }
+  const S = (x, y) => sample(sdf, w, h, x, y);
+  let tri = [];
+  const add = (a, b, c) => { const tol = 0.3*hp; if (S((X[a]+X[b]+X[c])/3, (Y[a]+Y[b]+Y[c])/3) < 0 || Math.max(S(X[a], Y[a]), S(X[b], Y[b]), S(X[c], Y[c])) < tol) tri.push(a, b, c); };
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = j*NW+i, b = a+1, c = a+NW, d = c+1;
+    if ((i + j) & 1) { add(a, b, d); add(a, d, c); } else { add(a, b, c); add(b, d, c); }
+  }
+  const nt = () => tri.length / 3;
+  const area = t => { const a = tri[3*t], b = tri[3*t+1], c = tri[3*t+2]; return ((X[b]-X[a])*(Y[c]-Y[a]) - (X[c]-X[a])*(Y[b]-Y[a])) / 2; };
+  const edges = new Map();
+  for (let t = 0; t < nt(); t++) for (let e = 0; e < 3; e++) {
+    const a = tri[3*t+e], b = tri[3*t+(e+1)%3], k = a < b ? a*NG+b : b*NG+a; edges.set(k, (edges.get(k) || 0) + 1);
+  }
+  const bnd = new Uint8Array(NG);
+  for (const [k, c] of edges) if (c === 1) { bnd[Math.floor(k / NG)] = 1; bnd[k % NG] = 1; }
+  const inc = Array.from({ length: NG }, () => []);
+  for (let t = 0; t < nt(); t++) for (let e = 0; e < 3; e++) inc[tri[3*t+e]].push(t);
+  const A0 = []; for (let t = 0; t < nt(); t++) A0.push(area(t));
+  const lim = 0.9 * Math.max(dx, dy);
+  for (let pass = 0; pass < 3; pass++) for (let n = 0; n < NG; n++) {
+    const r = Math.floor(n / NW); if (!bnd[n] || (!free && (r === 0 || r === rows))) continue;
+    const ox = X[n], oy = Y[n];
+    for (let it = 0; it < 4; it++) {
+      const s = S(X[n], Y[n]); if (Math.abs(s) > lim || Math.abs(s) < 0.05) break;
+      const gx = S(X[n]+.7, Y[n]) - S(X[n]-.7, Y[n]), gy = S(X[n], Y[n]+.7) - S(X[n], Y[n]-.7), L = Math.hypot(gx, gy);
+      if (L < 1e-6) break; X[n] -= s*gx/L; Y[n] -= s*gy/L;
+    }
+    for (const t of inc[n]) if (area(t) / A0[t] < 0.12) { X[n] = ox; Y[n] = oy; break; }
+  }
+  // relax interior nodes next to the surface so boundary triangles keep a decent shape
+  for (let pass = 0; pass < 2; pass++) for (let n = 0; n < NG; n++) {
+    const r = Math.floor(n / NW); if (bnd[n] || (!free && (r === 0 || r === rows)) || !inc[n].length) continue;
+    let sx = 0, sy = 0, c = 0, near = false;
+    for (const t of inc[n]) for (let e = 0; e < 3; e++) { const m = tri[3*t+e]; if (m !== n) { sx += X[m]; sy += Y[m]; c++; if (bnd[m]) near = true; } }
+    if (!near) continue;
+    const ox = X[n], oy = Y[n]; X[n] = 0.5*ox + 0.5*sx/c; Y[n] = 0.5*oy + 0.5*sy/c;
+    for (const t of inc[n]) if (area(t) / A0[t] < 0.3) { X[n] = ox; Y[n] = oy; break; }
+  }
+  // drop slivers
+  const keep = [], cellA = dx*dy/2;
+  for (let t = 0; t < nt(); t++) if (area(t) > 0.06*cellA) keep.push(tri[3*t], tri[3*t+1], tri[3*t+2]);
+  tri = keep;
+  // close small triangular notches (a missing triangle touching the surface at one corner) and drop
+  // triangles hanging on by a single corner, so the surface is one clean line with no little loops
+  for (let pass = 0; pass < 3; pass++) {
+    const ec = new Map(), key = (a, b) => a < b ? a*NG + b : b*NG + a;
+    for (let t = 0; t < tri.length/3; t++) for (let e = 0; e < 3; e++) { const k = key(tri[3*t+e], tri[3*t+(e+1)%3]); ec.set(k, (ec.get(k) || 0) + 1); }
+    const nb = new Map(), addN = (a, b) => { if (!nb.has(a)) nb.set(a, []); nb.get(a).push(b); };
+    for (const [k, c] of ec) if (c === 1) { const a = Math.floor(k / NG), b = k % NG; addN(a, b); addN(b, a); }
+    const have = new Set();
+    for (let t = 0; t < tri.length/3; t++) have.add([tri[3*t], tri[3*t+1], tri[3*t+2]].sort((p, q) => p - q).join());
+    let changed = 0; const extra = [];
+    for (const [a, list] of nb) for (const b of list) if (b > a) for (const c of (nb.get(b) || [])) {
+      if (c <= b || !list.includes(c)) continue;
+      const k = [a, b, c].join(); if (have.has(k)) continue;
+      const ar = ((X[b]-X[a])*(Y[c]-Y[a]) - (X[c]-X[a])*(Y[b]-Y[a])) / 2;
+      if (Math.abs(ar) < 0.02*cellA) continue;
+      if (ar > 0) extra.push(a, b, c); else extra.push(a, c, b);
+      have.add(k); changed++;
+    }
+    tri = tri.concat(extra);
+    const kept = [];
+    for (let t = 0; t < tri.length/3; t++) {
+      let nbnd = 0; for (let e = 0; e < 3; e++) if (ec.get(key(tri[3*t+e], tri[3*t+(e+1)%3])) === 1) nbnd++;
+      if (nbnd === 3 && t < (tri.length - extra.length)/3) { changed++; continue; }
+      kept.push(tri[3*t], tri[3*t+1], tri[3*t+2]);
+    }
+    tri = kept;
+    if (!changed) break;
+  }
+  // drop pieces not attached to the housing
+  const par = new Int32Array(NG); for (let i = 0; i < NG; i++) par[i] = i;
+  const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  for (let t = 0; t < tri.length/3; t++) { const a = find(tri[3*t]); par[find(tri[3*t+1])] = a; par[find(tri[3*t+2])] = a; }
+  const anchored = new Uint8Array(NG);
+  for (let i = 0; i < NG; i++) { const r = Math.floor(i / NW), c = i % NW; if (free || r === 0 || r === rows || (mount.left && c === 0)) anchored[find(i)] = 1; }
+  const map = new Int32Array(NG).fill(-1), fin = [];
+  const nx = [], ny = [], fixed = [];
+  for (let t = 0; t < tri.length/3; t++) {
+    if (!anchored[find(tri[3*t])]) continue;
+    for (let e = 0; e < 3; e++) {
+      const o = tri[3*t+e];
+      if (map[o] < 0) { map[o] = nx.length; nx.push(X[o] / ppi); ny.push(Y[o] / ppi); const r = Math.floor(o / NW), cI = o % NW; fixed.push(free ? 0 : (mount.bonded && (r === 0 || r === rows)) ? 1 : (mount.left && cI === 0) ? 2 : 0); }
+      fin.push(map[o]);
+    }
+  }
+  return { x: nx, y: ny, fixed, tris: Int32Array.from(fin), hIn: Math.max(dx, dy) / ppi };
+}
+
+/* ---------- simulation ---------- */
+function makeBody(M, ycRest, rmin) {
+  const n = M.x.length, nt = M.tris.length / 3, F = Float64Array;
+  const S = {
+    n, nt, yc: ycRest, rmin, rmin0: rmin, hm: M.hIn * IN, hm0: M.hIn * IN, sc: 1,
+    px: new F(n), py: new F(n), qx: new F(n), qy: new F(n), vx: new F(n), vy: new F(n),
+    rx: new F(n), ry: new F(n), rx0: new F(n), ry0: new F(n), w: new F(n), mass: new F(n), mass0: new F(n),
+    tri: Int32Array.from(M.tris), ma: new F(nt), mb: new F(nt), mc: new F(nt), md: new F(nt),
+    ma0: new F(nt), mb0: new F(nt), mc0: new F(nt), md0: new F(nt),
+    V0: new F(nt), V00: new F(nt), rb0: new F(nt), rb00: new F(nt), strain: new Float32Array(nt), peak: new Float32Array(nt), fixed: M.fixed
+  };
+  for (let i = 0; i < n; i++) { S.px[i] = S.rx[i] = S.rx0[i] = M.x[i] * IN; S.py[i] = S.ry[i] = S.ry0[i] = M.y[i] * IN; }
+  const t3 = S.tri;
+  for (let t = 0; t < nt; t++) {
+    let a = t3[3*t], b = t3[3*t+1], c = t3[3*t+2];
+    let e1x = S.rx[b]-S.rx[a], e1y = S.ry[b]-S.ry[a], e2x = S.rx[c]-S.rx[a], e2y = S.ry[c]-S.ry[a], det = e1x*e2y - e2x*e1y;
+    if (det < 0) { t3[3*t+1] = c; t3[3*t+2] = b; [b, c] = [c, b]; [e1x, e2x] = [e2x, e1x]; [e1y, e2y] = [e2y, e1y]; det = -det; }
+    S.ma0[t] = e2y/det; S.mb0[t] = -e2x/det; S.mc0[t] = -e1y/det; S.md0[t] = e1x/det;
+    const rb = Math.max(rmin, (Math.abs(S.ry[a]-ycRest) + Math.abs(S.ry[b]-ycRest) + Math.abs(S.ry[c]-ycRest)) / 3);
+    S.rb00[t] = rb; S.V00[t] = det/2 * Math.PI * rb;    // each half of the slice stands for half of the ring
+    const m = MS * RHO * S.V00[t] / 3; S.mass0[a] += m; S.mass0[b] += m; S.mass0[c] += m;
+  }
+  // boundary edges (a, b, inner c) and free surface nodes
+  const ec = new Map();
+  for (let t = 0; t < nt; t++) for (let e = 0; e < 3; e++) {
+    const a = t3[3*t+e], b = t3[3*t+(e+1)%3], c = t3[3*t+(e+2)%3], k = a < b ? a*n+b : b*n+a, v = ec.get(k);
+    ec.set(k, v ? null : [a, b, c]);
+  }
+  const E = [], bs = new Uint8Array(n);
+  for (const v of ec.values()) if (v) { E.push(...v); bs[v[0]] = bs[v[1]] = 1; }
+  S.E = Int32Array.from(E);
+  // walk the surface into loops so self-contact can ignore a point's own near neighbours along the surface
+  { const nx = new Map(); for (let e = 0; e < E.length; e += 3) nx.set(E[e], E[e+1]);
+    S.loopId = new Int32Array(n).fill(-1); S.loopPos = new Int32Array(n); S.loopLen = [];
+    for (const s of nx.keys()) { if (S.loopId[s] >= 0) continue; const id = S.loopLen.length; let v = s, p = 0;
+      while (v !== undefined && S.loopId[v] < 0) { S.loopId[v] = id; S.loopPos[v] = p++; v = nx.get(v); }
+      S.loopLen.push(p); } }
+  S.lockX = Int32Array.from(M.fixed.map((f, i) => f === 2 ? i : -1).filter(i => i >= 0));   // held lengthwise only
+  S.fixedArr = M.fixed;
+  setScale(S, 1);
+  const B = []; for (let i = 0; i < n; i++) if (bs[i] && S.w[i] > 0) B.push(i);
+  S.touch = new Uint8Array(n);   // surface points touching the object this frame
+  S.B = Int32Array.from(B); S.hnext = new Int32Array(B.length); S.hhead = new Int32Array(8192);
+  return S;
+}
+function setScale(S, sc) {   // grow or shrink a body's rest shape (used for the soft object's size)
+  S.sc = sc; const r = 1/sc, v = sc*sc*sc;
+  for (let t = 0; t < S.nt; t++) { S.ma[t] = S.ma0[t]*r; S.mb[t] = S.mb0[t]*r; S.mc[t] = S.mc0[t]*r; S.md[t] = S.md0[t]*r; S.V0[t] = S.V00[t]*v; S.rb0[t] = S.rb00[t]*sc; }
+  for (let i = 0; i < S.n; i++) { S.mass[i] = S.mass0[i]*v; S.w[i] = S.fixedArr[i] === 1 || S.mass[i] === 0 ? 0 : 1/S.mass[i]; S.rx[i] = S.rx0[i]*sc; S.ry[i] = S.ry0[i]*sc; }
+  S.rmin = S.rmin0*sc; S.hm = S.hm0*sc;
+  let m = 0; for (let i = 0; i < S.n; i++) m += S.mass[i]; S.mtot = m;
+}
+function material(s) {
+  const E = 45e3 * Math.pow(110/45, (s - 10) / 20);
+  return { E, mu: E / (2*(1+NU)), lam: E*NU / ((1+NU)*(1-2*NU)) };
+}
+function solveTris(S, dt, mat) {
+  const { px, py, w, tri, ma, mb, mc, md, V0, rb0, strain, yc, rmin } = S, i2 = 1/(dt*dt), aH = i2/mat.lam, aD = i2/(2*mat.mu);
+  for (let t = 0, nt = S.nt; t < nt; t++) {
+    const i0 = tri[3*t], i1 = tri[3*t+1], i2_ = tri[3*t+2], w0 = w[i0], w1 = w[i1], w2 = w[i2_];
+    if (w0 + w1 + w2 === 0) continue;
+    const a = ma[t], b = mb[t], c = mc[t], d = md[t], V = V0[t], R0 = rb0[t];
+    for (let pass = 0; pass < 2; pass++) {
+      const e1x = px[i1]-px[i0], e1y = py[i1]-py[i0], e2x = px[i2_]-px[i0], e2y = py[i2_]-py[i0];
+      const F00 = e1x*a + e2x*c, F01 = e1x*b + e2x*d, F10 = e1y*a + e2y*c, F11 = e1y*b + e2y*d;
+      const d0 = py[i0]-yc, d1 = py[i1]-yc, d2 = py[i2_]-yc, rs = (Math.abs(d0) + Math.abs(d1) + Math.abs(d2)) / 3;
+      let hh, k;
+      if (rs > rmin) { hh = rs / R0; k = 1/(3*R0); } else { hh = rmin / R0; k = 0; }
+      const h0 = (d0 < 0 ? -k : k), h1 = (d1 < 0 ? -k : k), h2 = (d2 < 0 ? -k : k);
+      let G00, G01, G10, G11, C, ey0, ey1, ey2, alpha;
+      if (pass === 0) {           // volume: ring volume stays ~constant
+        const J = F00*F11 - F01*F10; C = J*hh - 1;
+        G00 = F11*hh; G01 = -F10*hh; G10 = -F01*hh; G11 = F00*hh;
+        ey0 = J*h0; ey1 = J*h1; ey2 = J*h2; alpha = aH / V;
+      } else {                    // shape: co-rotated stretch incl. hoop stretch
+        const sx = F00 + F11, sy = F10 - F01, L = Math.hypot(sx, sy) || 1, co = sx/L, si = sy/L;
+        const D00 = F00-co, D01 = F01+si, D10 = F10-si, D11 = F11-co, hd = hh - 1;
+        C = Math.sqrt(D00*D00 + D01*D01 + D10*D10 + D11*D11 + hd*hd);
+        strain[t] = C; if (C < 1e-9) continue;
+        const ic = 1/C; G00 = D00*ic; G01 = D01*ic; G10 = D10*ic; G11 = D11*ic;
+        ey0 = hd*h0*ic; ey1 = hd*h1*ic; ey2 = hd*h2*ic; alpha = aD / V;
+      }
+      const g1x = G00*a + G01*b, g1y = G10*a + G11*b + ey1, g2x = G00*c + G01*d, g2y = G10*c + G11*d + ey2;
+      const g0x = -(G00*a + G01*b) - (G00*c + G01*d), g0y = -(G10*a + G11*b) - (G10*c + G11*d) + ey0;
+      const den = w0*(g0x*g0x + g0y*g0y) + w1*(g1x*g1x + g1y*g1y) + w2*(g2x*g2x + g2y*g2y) + alpha;
+      if (den < 1e-30) continue;
+      const dl = -C / den;
+      px[i0] += w0*g0x*dl; py[i0] += w0*g0y*dl;
+      px[i1] += w1*g1x*dl; py[i1] += w1*g1y*dl;
+      px[i2_] += w2*g2x*dl; py[i2_] += w2*g2y*dl;
+    }
+  }
+}
+/* spread a contact force onto the rigid object's pressure map (object image pixels) */
+function splat(O, u, v, f) {
+  const R = O.R, w = O.w, h = O.h, m = O.mask, P = O.pr;
+  const u0 = Math.max(0, Math.floor(u - R)), u1 = Math.min(w - 1, Math.ceil(u + R)), v0 = Math.max(0, Math.floor(v - R)), v1 = Math.min(h - 1, Math.ceil(v + R));
+  for (let y = v0; y <= v1; y++) for (let x = u0; x <= u1; x++) {
+    const d = Math.hypot(x - u, y - v); if (d > R) continue;
+    const i = y*w + x; if (m[i]) P[i] += f * (1 - d/R);
+  }
+}
+function contactRigid(S, O, dt, mu) {   // rigid object vs silicone nodes; returns push on the silicone (N, +x)
+  const { px, py, qx, qy, w, mass } = S, sp = O.sPx, hw = O.w/2*sp, hh = O.h/2*sp, i2 = 1/(dt*dt);
+  let fx = 0;
+  for (let i = 0; i < S.n; i++) {
+    if (w[i] === 0) continue;
+    const lx = px[i] - O.x, ly = py[i] - O.y;
+    if (lx < -hw || lx > hw || ly < -hh || ly > hh) continue;
+    const u = lx/sp + O.w/2, v = ly/sp + O.h/2, s = sample(O.sdf, O.w, O.h, u, v);
+    if (s*sp < 0.2*S.hm) S.touch[i] = 1;
+    if (s >= 0) continue;
+    let gx = sample(O.sdf, O.w, O.h, u+.5, v) - sample(O.sdf, O.w, O.h, u-.5, v), gy = sample(O.sdf, O.w, O.h, u, v+.5) - sample(O.sdf, O.w, O.h, u, v-.5);
+    const L = Math.hypot(gx, gy) || 1; gx /= L; gy /= L;
+    const depth = -s*sp, ox = px[i];
+    px[i] += gx*depth; py[i] += gy*depth;
+    let rx = px[i]-qx[i] - O.vx*dt, ry = py[i]-qy[i] - O.vy*dt;
+    const rn = rx*gx + ry*gy; rx -= rn*gx; ry -= rn*gy;
+    const rt = Math.hypot(rx, ry);
+    if (rt > 1e-12) { const f = Math.min(1, mu*depth/rt); px[i] -= rx*f; py[i] -= ry*f; }
+    fx += mass[i] * (px[i] - ox) * i2;
+    CT.fn += mass[i] * depth * i2;   // squeezing (normal) force
+    if (O.pr) splat(O, (px[i] - O.x)/sp + O.w/2, (py[i] - O.y)/sp + O.h/2, mass[i] * depth * i2);
+  }
+  return fx;
+}
+function loopNear(S, u, v) {
+  if (u === v) return true;
+  const lu = S.loopId[u]; if (lu < 0 || lu !== S.loopId[v]) return false;
+  const d = Math.abs(S.loopPos[u] - S.loopPos[v]), L = S.loopLen[lu];
+  return Math.min(d, L - d) <= 1;
+}
+/* soft vs soft: surface nodes of A against surface edges of B, inside a box */
+const EH = { head: new Int32Array(4096), next: new Int32Array(1 << 16), idx: new Int32Array(1 << 16) };
+const CT = { fn: 0, i2: 0 };   // per-step contact measurements
+function nodeEdge(A, B, box, r, mu, self) {
+  const cs = Math.max(B.hm, 2*r), inv = 1/cs, TS = 4095, H = EH, E = B.E, bx = B.px, by = B.py, bw = B.w, bqx = B.qx, bqy = B.qy;
+  H.head.fill(-1); let cnt = 0;
+  for (let e = 0; e < E.length; e += 3) {
+    const a = E[e], b = E[e+1];
+    const x0 = Math.min(bx[a], bx[b]) - r, x1 = Math.max(bx[a], bx[b]) + r, y0 = Math.min(by[a], by[b]) - r, y1 = Math.max(by[a], by[b]) + r;
+    if (x1 < box[0] || x0 > box[2] || y1 < box[1] || y0 > box[3]) continue;
+    for (let cx = Math.floor(x0*inv), cx1 = Math.floor(x1*inv); cx <= cx1; cx++)
+      for (let cy = Math.floor(y0*inv), cy1 = Math.floor(y1*inv); cy <= cy1; cy++) {
+        if (cnt >= H.next.length) break;
+        const h = ((cx*73856093) ^ (cy*19349663)) & TS; H.idx[cnt] = e; H.next[cnt] = H.head[h]; H.head[h] = cnt++;
+      }
+  }
+  if (!cnt) return;
+  const { px, py, qx, qy, w } = A, band = (self ? 0.3 : 1.0)*Math.min(A.hm, B.hm), AB = A.B;
+  for (let k = 0; k < AB.length; k++) {
+    const i = AB[k];
+    if (px[i] < box[0] || px[i] > box[2] || py[i] < box[1] || py[i] > box[3]) continue;
+    const h = ((Math.floor(px[i]*inv)*73856093) ^ (Math.floor(py[i]*inv)*19349663)) & TS;
+    for (let m = H.head[h]; m !== -1; m = H.next[m]) {
+      const e = H.idx[m], a = E[e], b = E[e+1], c = E[e+2];
+      if (self && (loopNear(A, i, a) || loopNear(A, i, b))) continue;   // same surface, right next to it
+      const ex = bx[b]-bx[a], ey = by[b]-by[a], L2 = ex*ex + ey*ey; if (L2 < 1e-18) continue;
+      let t = ((px[i]-bx[a])*ex + (py[i]-by[a])*ey) / L2; if (t < -0.05 || t > 1.05) continue; t = Math.max(0, Math.min(1, t));
+      const Ln = Math.sqrt(L2); let nx = ey/Ln, ny = -ex/Ln;
+      if (nx*(bx[c]-bx[a]) + ny*(by[c]-by[a]) > 0) { nx = -nx; ny = -ny; }
+      const dn = (px[i] - bx[a] - t*ex)*nx + (py[i] - by[a] - t*ey)*ny;
+      if (!self && dn < r + 0.2*Math.min(A.hm, B.hm)) { A.touch[i] = 1; B.touch[a] = 1; B.touch[b] = 1; }
+      if (dn >= r || dn < -band) continue;
+      const wi = w[i], wa = bw[a]*(1-t), wb = bw[b]*t, W = wi + wa*(1-t) + wb*t; if (W <= 0) continue;
+      const C = dn - r, dl = -C / W;
+      if (!self) CT.fn += Math.abs(dl) * CT.i2;   // squeezing (normal) force between object and silicone
+      px[i] += wi*nx*dl; py[i] += wi*ny*dl; bx[a] -= wa*nx*dl; by[a] -= wa*ny*dl; bx[b] -= wb*nx*dl; by[b] -= wb*ny*dl;
+      if (mu > 0) {            // sliding friction along the edge
+        const tx = -ny, ty = nx;
+        const rel = (px[i]-qx[i] - (1-t)*(bx[a]-bqx[a]) - t*(bx[b]-bqx[b]))*tx + (py[i]-qy[i] - (1-t)*(by[a]-bqy[a]) - t*(by[b]-bqy[b]))*ty;
+        const lim = -mu*C, cr = Math.max(-lim, Math.min(lim, rel)), d2 = -cr / W;
+        px[i] += wi*tx*d2; py[i] += wi*ty*d2; bx[a] -= wa*tx*d2; by[a] -= wa*ty*d2; bx[b] -= wb*tx*d2; by[b] -= wb*ty*d2;
+      }
+    }
+  }
+}
+/* deep overlap rescue: any surface node of A found inside B is pushed out through B's nearest surface edge */
+function rescue(A, B, box, r) {
+  const bx = B.px, by = B.py, bw = B.w, T3 = B.tri, E = B.E, tris = [], edges = [];
+  for (let t = 0; t < B.nt; t++) {
+    const a = T3[3*t], b = T3[3*t+1], c = T3[3*t+2];
+    if (Math.max(bx[a], bx[b], bx[c]) < box[0] || Math.min(bx[a], bx[b], bx[c]) > box[2] || Math.max(by[a], by[b], by[c]) < box[1] || Math.min(by[a], by[b], by[c]) > box[3]) continue;
+    tris.push(t);
+  }
+  for (let e = 0; e < E.length; e += 3) {
+    const a = E[e], b = E[e+1];
+    if (Math.max(bx[a], bx[b]) < box[0] - B.hm || Math.min(bx[a], bx[b]) > box[2] + B.hm || Math.max(by[a], by[b]) < box[1] - B.hm || Math.min(by[a], by[b]) > box[3] + B.hm) continue;
+    edges.push(e);
+  }
+  if (!tris.length || !edges.length) return;
+  const { px, py, w } = A, AB = A.B;
+  for (let k = 0; k < AB.length; k++) {
+    const i = AB[k], x = px[i], y = py[i];
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+    let inside = false;
+    for (const t of tris) {
+      const a = T3[3*t], b = T3[3*t+1], c = T3[3*t+2];
+      const d1 = (bx[b]-bx[a])*(y-by[a]) - (by[b]-by[a])*(x-bx[a]), d2 = (bx[c]-bx[b])*(y-by[b]) - (by[c]-by[b])*(x-bx[b]), d3 = (bx[a]-bx[c])*(y-by[c]) - (by[a]-by[c])*(x-bx[c]);
+      if ((d1 > 0 && d2 > 0 && d3 > 0) || (d1 < 0 && d2 < 0 && d3 < 0)) { inside = true; break; }
+    }
+    if (!inside) continue;
+    let best = -1, bd = Infinity, bt = 0;
+    for (const e of edges) {
+      const a = E[e], b = E[e+1], ex = bx[b]-bx[a], ey = by[b]-by[a], L2 = ex*ex + ey*ey; if (L2 < 1e-18) continue;
+      const u = Math.max(0, Math.min(1, ((x-bx[a])*ex + (y-by[a])*ey) / L2)), d = Math.hypot(x - bx[a] - u*ex, y - by[a] - u*ey);
+      if (d < bd) { bd = d; best = e; bt = u; }
+    }
+    if (best < 0) continue;
+    const a = E[best], b = E[best+1], c = E[best+2], ex = bx[b]-bx[a], ey = by[b]-by[a], Ln = Math.hypot(ex, ey);
+    let nx = ey/Ln, ny = -ex/Ln; if (nx*(bx[c]-bx[a]) + ny*(by[c]-by[a]) > 0) { nx = -nx; ny = -ny; }
+    const dn = (x - bx[a] - bt*ex)*nx + (y - by[a] - bt*ey)*ny, wa = bw[a]*(1-bt), wb = bw[b]*bt, W = w[i] + wa*(1-bt) + wb*bt;
+    if (W <= 0 || dn >= r) continue;
+    A.touch[i] = 1; B.touch[a] = 1; B.touch[b] = 1;
+    const dl = -(dn - r) / W;
+    px[i] += w[i]*nx*dl; py[i] += w[i]*ny*dl; bx[a] -= wa*nx*dl; by[a] -= wa*ny*dl; bx[b] -= wb*nx*dl; by[b] -= wb*ny*dl;
+  }
+}
+function selfContact(S) {
+  const { px, py, rx, ry, B, hnext, hhead } = S, r = 0.45*S.hm, r2 = r*r, skip2 = (3*r)**2, inv = 1/r, TS = 8191;
+  hhead.fill(-1);
+  for (let k = 0; k < B.length; k++) { const i = B[k], h = ((Math.floor(px[i]*inv)*73856093) ^ (Math.floor(py[i]*inv)*19349663)) & TS; hnext[k] = hhead[h]; hhead[h] = k; }
+  for (let k = 0; k < B.length; k++) {
+    const i = B[k], cx = Math.floor(px[i]*inv), cy = Math.floor(py[i]*inv);
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      for (let m = hhead[(((cx+ox)*73856093) ^ ((cy+oy)*19349663)) & TS]; m !== -1; m = hnext[m]) {
+        if (m <= k) continue;
+        const j = B[m], dx = px[j]-px[i], dy = py[j]-py[i], d2 = dx*dx + dy*dy;
+        if (d2 >= r2) continue;
+        if ((rx[j]-rx[i])**2 + (ry[j]-ry[i])**2 < skip2) continue;
+        const d = Math.sqrt(d2) || 1e-9, c = 0.5*(r - d)/d;
+        px[i] -= dx*c; py[i] -= dy*c; px[j] += dx*c; py[j] += dy*c;
+      }
+    }
+  }
+}
+
+/* ---------- object ---------- */
+const PRESETS = {
+  Ball:          { len: 0.65, draw: (x) => { x.beginPath(); x.arc(150, 150, 150, 0, 7); x.fill(); }, W: 300, H: 300 },
+  Rod:           { len: 1.5,  draw: (x) => x.fillRect(0, 0, 400, 110), W: 400, H: 110 },
+  'Rounded rod': { len: 1.5,  draw: (x) => { x.beginPath(); x.roundRect(0, 0, 400, 110, 28); x.fill(); }, W: 400, H: 110 },
+  Capsule:       { len: 1.5,  draw: (x) => { x.beginPath(); x.roundRect(0, 0, 400, 110, 55); x.fill(); }, W: 400, H: 110 },
+  Dumbbell:      { len: 1.6,  draw: (x) => { x.fillRect(60, 95, 280, 60); x.beginPath(); x.arc(75, 125, 75, 0, 7); x.arc(325, 125, 75, 0, 7); x.fill(); }, W: 400, H: 250 }
+};
+function makeObject(P, label) {
+  const m = solidMask(P), c = crop(m, P.w, P.h, 8);
+  if (!c) throw new Error('No shape found in that image.');
+  const sdf = signedField(c.m, c.w, c.h);
+  const img = document.createElement('canvas'); img.width = c.w; img.height = c.h;
+  const ix = img.getContext('2d'), id = ix.createImageData(c.w, c.h);
+  const cov = new Float32Array(c.w*c.h);   // edge coverage 0..1, smooth across about one pixel
+  for (let i = 0; i < c.w*c.h; i++) { const a = Math.max(0, Math.min(1, 0.5 - sdf[i])); cov[i] = a; if (a > 0) { id.data[4*i] = 255; id.data[4*i+1] = 133; id.data[4*i+2] = 161; id.data[4*i+3] = Math.round(255*a); } }
+  ix.putImageData(id, 0, 0);
+  const edge = document.createElement('canvas'); edge.width = c.w; edge.height = c.h;
+  const ex = edge.getContext('2d'), ed = ex.createImageData(c.w, c.h);
+  for (let i = 0; i < c.w*c.h; i++) if (c.m[i]) { ed.data[4*i] = 22; ed.data[4*i+1] = 101; ed.data[4*i+2] = 255; ed.data[4*i+3] = 255; }
+  ex.putImageData(ed, 0, 0);
+  // centre of mass offset from the box centre, in mask pixels
+  let sx = 0, sy = 0, n = 0;
+  for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (c.m[y*c.w+x]) { sx += x; sy += y; n++; }
+  return { sdf, mask: c.m, cov, w: c.w, h: c.h, cw: c.cw, ch: c.ch, img, edge, label, comx: sx/n - (c.w-1)/2, comy: sy/n - (c.h-1)/2 };
+}
+function presetObject(name) {
+  const p = PRESETS[name], c = document.createElement('canvas'); c.width = p.W; c.height = p.H;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, p.W, p.H); x.fillStyle = '#222'; p.draw(x);
+  return makeObject({ w: p.W, h: p.H, d: x.getImageData(0, 0, p.W, p.H).data, sc: 1 }, name);
+}
+let ob = null;   // soft object body
+function buildObjectBody() {
+  if (!obj || !tube || !sim) return;
+  const len = st.len, ppi = obj.cw / len, dia = obj.ch / ppi;
+  const hIn = Math.min(+$('res').value, Math.min(len, dia) / 12);
+  const M = buildMesh({ w: obj.w, h: obj.h, sdf: obj.sdf, ppi }, hIn, true);
+  if (!M.x.length) { ob = null; return; }
+  const cx = (obj.w - 1) / 2 / ppi, cy = (obj.h - 1) / 2 / ppi, X0 = st.x, Y0 = tube.Hin/2 - st.off;
+  const uv = new Float32Array(M.x.length * 2);
+  for (let i = 0; i < M.x.length; i++) { uv[2*i] = M.x[i]; uv[2*i+1] = M.y[i]; }   // rest position in inches
+  for (let i = 0; i < M.x.length; i++) { M.x[i] = M.x[i] - cx + X0; M.y[i] = M.y[i] - cy + Y0; }
+  const axis = (Y0 + obj.comy/ppi) * IN;
+  ob = makeBody(M, axis, 0.3 * dia/2 * IN);
+  // keep rest coordinates relative to the body's own centre so scaling works about it
+  let mx = 0, my = 0, ms = 0; for (let i = 0; i < ob.n; i++) { mx += ob.mass0[i]*ob.rx0[i]; my += ob.mass0[i]*ob.ry0[i]; ms += ob.mass0[i]; }
+  for (let i = 0; i < ob.n; i++) { ob.rx0[i] -= mx/ms; ob.ry0[i] -= my/ms; }
+  setScale(ob, 1); ob.len0 = len; ob.uv = uv;
+}
+
+/* ---------- state ---------- */
+const st = { x: 0, target: 0, edge: 0, len: 0.65, lenT: 0.65, off: 0, offT: 0, playing: false, dir: 1, force: 0, peakF: 0,
+             fps: 60, lastT: 0, frames: 0, acc: 0, pad: 0.7 };
+const SUB = 16, MAXSUB = 48;
+const isRigid = () => $('rigid').checked;
+function posRange() { const hi = Math.min(tube.Win, Math.max(0, +$('lim').value)); return [Math.min(hi, Math.max(0, +$('limL').value)), hi]; }   // start-at .. stop-at, for the object's right edge   // right edge of the object, in inches from the tube's left end
+function syncPosSlider() {
+  if (!tube) return;
+  const s = $('pos'), l = $('lim'), W = tube.Win.toFixed(3);
+  const lL = $('limL'); s.min = 0; s.max = W; l.min = 0; l.max = W; lL.min = 0; lL.max = W; if (+l.value > tube.Win) l.value = W;
+  const [a, b] = posRange(); st.edge = Math.max(a, Math.min(b, st.edge)); s.value = st.edge;
+  const w = lL.getBoundingClientRect().width || 0, fx = v => (9 + v / tube.Win * Math.max(0, w - 18)) + 'px';   // shade the track between − and +
+  lL.style.setProperty('--a', fx(a)); lL.style.setProperty('--b', fx(b));
+}
+function clearHeat() { st.peakF = 0; if (sim) sim.peak.fill(0); if (ob) ob.peak.fill(0); }
+function resetSim() {
+  sim = makeBody(buildMesh(tube, +$('res').value, false, { bonded: $('bonded').checked, left: $('anchor').checked }), tube.Hin / 2 * IN, 0.0005);
+  sim.H = tube.Hin * IN; sim.W = tube.Win * IN;
+  { let a = 0, b = sim.H; for (let i = 0; i < sim.n; i++) if (sim.rx0[i] > sim.W - 1e-6) { if (sim.ry0[i] < sim.H/2) a = Math.max(a, sim.ry0[i]); else b = Math.min(b, sim.ry0[i]); } sim.capGap = [a, b]; }
+  st.len = st.lenT; st.edge = posRange()[0]; st.x = st.target = st.edge - st.len/2; st.off = st.offT; st.playing = false; st.dir = 1; st.force = 0;
+  setPlayIcon(false);
+  syncPosSlider(); buildObjectBody(); clearHeat();
+}
+function setSizeUI() {
+  const dia = st.lenT * obj.ch / obj.cw;
+  $('len').value = st.lenT; $('lenNum').value = st.lenT.toFixed(2);
+  $('sizeOut').textContent = `${st.lenT.toFixed(2)} × ${dia.toFixed(2)} in`;
+  syncPosSlider();
+}
+
+/* ---------- step ---------- */
+const DT = 1 / (60 * SUB);
+function bodyCOM(S) { let x = 0, y = 0, m = 0; for (let i = 0; i < S.n; i++) { x += S.mass[i]*S.px[i]; y += S.mass[i]*S.py[i]; m += S.mass[i]; } return [x/m, y/m]; }
+function step() {
+  const fdt = 1/60;
+  if (EV.on) evalTick();
+  if (st.playing) {
+    const [a, b] = posRange();
+    st.edge += st.dir * +$('spd').value * fdt;
+    const stop = () => { st.playing = false; setPlayIcon(false); };
+    if (st.edge >= b) { st.edge = b; if ($('loop').checked) st.dir = -1; else stop(); }
+    if (st.edge <= a) { st.edge = a; if ($('loop').checked) st.dir = 1; else stop(); }
+    $('pos').value = st.edge;
+  }
+  const soft = !isRigid() && ob;
+  // the object follows the slider directly; fast moves get more sub-steps so nothing tunnels through
+  const hIn = Math.min(sim.hm, soft ? ob.hm : sim.hm) / IN, per = 0.4 * hIn;
+  st.target = st.edge - st.len/2;   // keep the right edge on the slider, whatever the object's size
+  let move = st.target - st.x;
+  const n = Math.min(MAXSUB, Math.max(SUB, Math.ceil(Math.abs(move) / per)));
+  move = Math.max(-n*per, Math.min(n*per, move));
+  const x0 = st.x, y0 = st.off, l0 = st.len;
+  st.x += move;
+  const doff = st.offT - st.off; st.off += Math.max(-0.5*fdt, Math.min(0.5*fdt, doff));
+  const dl = st.lenT - st.len; st.len += Math.max(-0.4*fdt, Math.min(0.4*fdt, dl));
+  if (soft && (st.len / ob.len0 > 1.8 || st.len / ob.len0 < 0.55)) { st.len = st.lenT; buildObjectBody(); }
+  const mat = material(+$('shore').value), omat = material(+$('oshore').value), mu = +$('fric').value, dt = DT, S = sim, damp = Math.max(0, 1 - DAMP*dt);
+  const O = { sdf: obj.sdf, w: obj.w, h: obj.h, sPx: 0, x: 0, y: 0, vx: move*IN/(n*dt), vy: 0, mask: obj.mask, pr: null, R: 0 };
+  const showPr = !soft && $('objPr').checked;
+  if (showPr) {
+    if (!obj.prF || obj.prF.length !== obj.w*obj.h) { obj.prF = new Float32Array(obj.w*obj.h); obj.prD = new Float32Array(obj.w*obj.h); obj.prMax = 1e-9; }
+    obj.prF.fill(0); O.pr = obj.prF; O.R = Math.max(4, 0.09 / (st.len / obj.cw));   // ~0.09" spread
+  }
+  const bodies = soft ? [S, ob] : [S];
+  let fsum = 0; const rs = 0.12*S.hm, ALL = [-1, -1, 1, 1];
+  CT.fn = 0; CT.i2 = 1 / (dt*dt);
+  S.touch.fill(0);
+  for (let s = 1; s <= n; s++) {
+    const f = s / n, len = l0 + (st.len - l0)*f, cxIn = x0 + move*f, cyIn = tube.Hin/2 - (y0 + (st.off - y0)*f);
+    for (const B of bodies) {
+      const { px, py, qx, qy, vx, vy, w } = B;
+      for (let i = 0; i < B.n; i++) { qx[i] = px[i]; qy[i] = py[i]; if (w[i] > 0) { px[i] += vx[i]*dt; py[i] += vy[i]*dt; } }
+    }
+    if (soft) {
+      if (Math.abs(len / ob.len0 - ob.sc) > 1e-4) setScale(ob, len / ob.len0);
+      const ppi = obj.cw / len, [mx, my] = bodyCOM(ob);
+      const tx = (cxIn + obj.comx/ppi) * IN, ty = (cyIn + obj.comy/ppi) * IN, ddx = tx - mx, ddy = ty - my;
+      for (let i = 0; i < ob.n; i++) { ob.px[i] += ddx; ob.py[i] += ddy; }
+      if (s > 1) fsum += ob.mtot * ddx / (dt*dt);   // push needed to keep the object on the slider
+      ob.yc = ty;
+      solveTris(ob, dt, omat);
+    }
+    solveTris(S, dt, mat);
+    const capX = $('cap').checked ? S.W : 0;
+    for (const B of bodies) {
+      const { px, py, qx } = B, fr = B === S;
+      for (let i = 0; i < B.n; i++) {
+        let pen = 0;
+        if (py[i] < 0) { pen = -py[i]; py[i] = 0; } else if (py[i] > S.H) { pen = py[i] - S.H; py[i] = S.H; }
+        if (pen > 0 && fr && mu > 0) { const sx = px[i] - qx[i], lim = mu*pen; px[i] -= Math.max(-lim, Math.min(lim, sx)); }   // sliding friction on the housing
+        if (fr && capX && px[i] > capX) { const pc = px[i] - capX; px[i] = capX; if (mu > 0) { const sy = py[i] - B.qy[i], lim = mu*pc; py[i] -= Math.max(-lim, Math.min(lim, sy)); } }   // end cap
+      }
+    }
+    if (soft) {
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      for (let i = 0; i < ob.n; i++) { const x = ob.px[i], y = ob.py[i]; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+      const mg = 2*S.hm, box = [bx0 - mg, by0 - mg, bx1 + mg, by1 + mg], r = 0.2*Math.min(S.hm, ob.hm);
+      selfContact(ob); selfContact(S);
+      for (let it = 0; it < 3; it++) { nodeEdge(ob, S, box, r, mu); nodeEdge(S, ob, box, r, mu); }
+      rescue(S, ob, box, r); rescue(ob, S, box, r);
+      nodeEdge(S, S, ALL, rs, 0, true);
+    } else {
+      O.sPx = len * IN / obj.cw; O.x = cxIn * IN; O.y = cyIn * IN;
+      selfContact(S);
+      fsum += contactRigid(S, O, dt, mu);
+      const hw = obj.w/2*O.sPx + 0.5*IN, hh = obj.h/2*O.sPx + 0.5*IN;
+      nodeEdge(S, S, ALL, rs, 0, true);
+    }
+    for (const i of S.lockX) S.px[i] = S.rx0[i];
+    for (const B of bodies) {
+      const { px, py, qx, qy, vx, vy, w } = B;
+      for (let i = 0; i < B.n; i++) if (w[i] > 0) { vx[i] = (px[i]-qx[i])/dt*damp; vy[i] = (py[i]-qy[i])/dt*damp; }
+    }
+  }
+  if (showPr) {   // smooth over frames so the blue spots don't flicker
+    const F_ = obj.prF, D = obj.prD; let mx = 0;
+    for (let i = 0; i < D.length; i++) { D[i] = 0.75*D[i] + 0.25*F_[i]/n; if (D[i] > mx) mx = D[i]; }
+    obj.prMax = Math.max(mx, obj.prMax * 0.97, 1e-9);
+  }
+  const F = fsum / (soft ? Math.max(1, n - 1) : n);
+  if (EV.on) evalRecord(F, CT.fn / n);
+  st.force = 0.8*st.force + 0.2*Math.abs(F);
+  if (Math.abs(move) > 1e-6) { const res = Math.max(0, Math.sign(move) * F); if (res > st.peakF) st.peakF = res; }
+  if ($('mode').value === 'peak') for (const B of bodies) for (let t = 0; t < B.nt; t++) if (B.strain[t] > B.peak[t]) B.peak[t] = B.strain[t];
+}
+
+/* ---------- drawing ---------- */
+const STOPS = [[60,198,90],[245,220,50],[245,130,30],[216,30,30]];
+let L = null;
+const ICON_PLAY = "<svg viewBox='0 0 24 24' width='22' height='22' aria-hidden='true'><path d='M7 4.5v15l13-7.5z' fill='currentColor'/></svg>", ICON_PAUSE = "<svg viewBox='0 0 24 24' width='22' height='22' aria-hidden='true'><path d='M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z' fill='currentColor'/></svg>", ICON_FS = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><path d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>", ICON_FS_EXIT = "<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'><path d='M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>";
+function setPlayIcon(on) { for (const b of [$('play'), $('fsPlay')]) { b.innerHTML = on ? ICON_PAUSE : ICON_PLAY; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.title = (on ? 'Pause' : 'Play') + ' (Space)'; } }
+const isFs = () => (document.fullscreenElement || document.webkitFullscreenElement) === fig;
+function layout() {
+  const fs = isFs(), W = fig.clientWidth;
+  const pad = fs ? 0 : st.pad;   // full screen: no side margins and no vertical ruler, the tube fills the width
+  const B = 50;   // full-screen border
+  let gut = fs ? B : W < 520 ? 34 : 46, k = (W - gut - (fs ? B : 10)) / (tube.Win + 2*pad), top = 16, H;
+  if (fs) {
+    const SH = fig.clientHeight || innerHeight, kH = (SH - 2*B - 7 - 10 - 36) / tube.Hin;
+    if (kH < k) { k = kH; gut += ((W - 2*B) - (tube.Win + 2*pad)*k) / 2; }
+    top = Math.max(B + 7, (SH - (tube.Hin*k + 10 + 36)) / 2); H = SH;
+  }
+  const tubeH = tube.Hin * k, rulerY = top + tubeH + 10;
+  if (!fs) { H = Math.round(rulerY + 36); fig.style.height = H + 'px'; }
+  { const xa = gut + pad*k, xb = gut + (tube.Win + pad)*k; for (const s of [$('pos'), $('lim'), $('limL')]) { s.style.left = (xa - 9) + 'px'; s.style.width = (xb - xa + 18) + 'px'; } }
+  syncPosSlider();
+  const dpr = window.devicePixelRatio || 1; cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  L = { W, H, gut, k, top, tubeH, rulerY, dpr, fs, pad, X: xin => gut + (xin + pad)*k };
+}
+/* WebGL mesh renderer (falls back to 2D canvas if unavailable) */
+const G = { c: document.createElement('canvas') };
+G.gl = G.c.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
+if (G.gl) {
+  const gl = G.gl, sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;attribute float s;attribute vec2 uv;uniform vec2 res;varying float v;varying vec2 vuv;void main(){v=s;vuv=uv;gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying float v;uniform float smax;uniform float plain;uniform vec3 base;uniform vec3 deep;vec3 heat(float t){t=clamp(t,0.0,1.0)*3.0;vec3 a=vec3(60.,198.,90.)/255.,b=vec3(245.,220.,50.)/255.,c=vec3(245.,130.,30.)/255.,d=vec3(216.,30.,30.)/255.;if(t<1.0)return mix(a,b,t);if(t<2.0)return mix(b,c,t-1.0);return mix(c,d,t-2.0);}varying vec2 vuv;uniform sampler2D tex;uniform float tstr;void main(){float t=plain>0.5?0.0:clamp(v/smax,0.0,1.0);vec3 col=mix(base,deep,t);if(tstr>0.0){float n=texture2D(tex,fract(vuv)).r*2.0-1.0;col*=1.0+0.5*tstr*n;}gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);}'));
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) G.gl = null;
+  else { G.pr = pr; G.pb = gl.createBuffer(); G.sb = gl.createBuffer(); G.ap = gl.getAttribLocation(pr, 'p'); G.as = gl.getAttribLocation(pr, 's');
+         G.ur = gl.getUniformLocation(pr, 'res'); G.um = gl.getUniformLocation(pr, 'smax'); G.uq = gl.getUniformLocation(pr, 'plain'); G.ub = gl.getUniformLocation(pr, 'base'); G.ud = gl.getUniformLocation(pr, 'deep');
+         G.au = gl.getAttribLocation(pr, 'uv'); G.ut = gl.getUniformLocation(pr, 'tex'); G.us = gl.getUniformLocation(pr, 'tstr'); G.ub2 = gl.createBuffer(); }
+}
+let EDGE_COL = '#ff00ff', BG_COL = '#ffffff';
+function edgeColor() { return EDGE_COL; }
+function parseColour(v) {   // '#f0f', '#ff00ff', 'ff00ff', '255,0,255', 'rgb(255,0,255)' or a colour name
+  v = String(v || '').trim();
+  const m = v.match(/^(?:rgba?\()?\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*\)?$/i);
+  if (m) { const c = [m[1], m[2], m[3]].map(n => Math.min(255, +n)); return `rgb(${c.join(',')})`; }
+  if (/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v)) v = '#' + v;
+  const s = new Option().style; s.color = v; return s.color ? v : null;
+}
+const TEX = { n: null, w: 0, h: 0, gl: null, ver: 0 };
+function texAt(u, v) {   // texture value -1..1 at u,v in 0..1 (bilinear)
+  u -= Math.floor(u); v -= Math.floor(v);   // repeat
+  return sample(TEX.n, TEX.w, TEX.h, u * (TEX.w - 1), v * (TEX.h - 1));
+}
+function setTexture(im) {
+  TEX.ver++;
+  if (!im) { TEX.n = null; TEX.gl = null; return; }
+  const P = pixels(im, 512), N = P.w * P.h, L = new Float32Array(N);
+  let s = 0; for (let i = 0; i < N; i++) { L[i] = 0.299*P.d[4*i] + 0.587*P.d[4*i+1] + 0.114*P.d[4*i+2]; s += L[i]; }
+  const mean = s / N; let q = 0; for (let i = 0; i < N; i++) q += (L[i] - mean) ** 2;
+  const sd = Math.sqrt(q / N) || 1, n = new Float32Array(N);
+  for (let i = 0; i < N; i++) n[i] = Math.max(-1, Math.min(1, (L[i] - mean) / (2.5 * sd)));   // centred on 0 so the average shade stays the same
+  TEX.n = n; TEX.w = P.w; TEX.h = P.h;
+  const gl = G.gl;
+  if (gl) {
+    const bytes = new Uint8Array(N * 4); for (let i = 0; i < N; i++) { const b = Math.round(127.5 + 127.5*n[i]); bytes[4*i] = bytes[4*i+1] = bytes[4*i+2] = b; bytes[4*i+3] = 255; }
+    const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, P.w, P.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    TEX.gl = tx;
+  }
+}
+function rigidSprite(wd, hd, SS) {   // the rigid object rendered from its distance field at device pixels, SS x SS samples per pixel
+  const ts = TEX.n ? +$('texStr').value : 0, tw = Math.max(0.01, +$('texTile').value), th = tw * (TEX.h || 1) / (TEX.w || 1), ipp = st.len / obj.cw;   // inches per mask pixel
+  const W = Math.max(1, Math.round(wd)), H = Math.max(1, Math.round(hd)), key = W + 'x' + H + '@' + SS + '/' + TEX.ver + ':' + ts + ':' + tw + ':' + st.len.toFixed(3);
+  if (obj.spr && obj.spr.key === key) return obj.spr;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), id = g.createImageData(W, H), d = id.data, sx = obj.w / W, sy = obj.h / H, n = Math.max(1, Math.round(SS)), inv = 1 / (n*n);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let inside = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (sample(obj.sdf, obj.w, obj.h, (x + (i + 0.5)/n)*sx - 0.5, (y + (j + 0.5)/n)*sy - 0.5) < 0) inside++;
+    if (inside) {
+      const k = 4*(y*W + x), sh = ts ? 1 + 0.5*ts*texAt((x + 0.5) / W * obj.w * ipp / tw, (y + 0.5) / H * obj.h * ipp / th) : 1;
+      d[k] = Math.min(255, OBJ_RGB[0]*sh); d[k+1] = Math.min(255, OBJ_RGB[1]*sh); d[k+2] = Math.min(255, OBJ_RGB[2]*sh); d[k+3] = Math.round(255 * inside * inv);
+    }
+  }
+  g.putImageData(id, 0, 0);
+  const tc = document.createElement('canvas'); tc.width = W; tc.height = H;
+  obj.spr = { key, c, t: tc, tg: tc.getContext('2d') };
+  return obj.spr;
+}
+function aaScale() {   // antialiasing level -> supersampling factor (capped to keep memory sane)
+  const want = 1 + Math.max(0, Math.round(+$('aa').value || 0)), cap = Math.sqrt(16e6 / (cv.width * cv.height));
+  return Math.max(1, Math.min(want, cap));
+}
+function smoothCorners(S, src) {
+  if (!S.vA || S.vA.length !== S.n) { S.vA = new Float32Array(S.n); S.vC = new Float32Array(S.n); S.tA = new Float32Array(S.nt); }
+  const A = S.vA, C = S.vC, T = S.tA, tri = S.tri;
+  let from = src;
+  for (let pass = 0; pass < 2; pass++) {
+    A.fill(0); C.fill(0);
+    for (let t = 0; t < S.nt; t++) { const v = from[t]; for (let e = 0; e < 3; e++) { const i = tri[3*t+e]; A[i] += v; C[i]++; } }
+    for (let i = 0; i < S.n; i++) if (C[i]) A[i] /= C[i];
+    if (pass === 0) { for (let t = 0; t < S.nt; t++) T[t] = (A[tri[3*t]] + A[tri[3*t+1]] + A[tri[3*t+2]]) / 3; from = T; }
+  }
+  return A;
+}
+function glDraw(list, ox, s2p, plain, smax) {
+  const gl = G.gl; if (!gl || gl.isContextLost()) return false;
+  // antialiasing by supersampling: draw the mesh N times larger, then shrink it smoothly onto the page
+  const ss = aaScale(), dpr = L.dpr * ss, w = Math.round(cv.width * ss), h = Math.round(cv.height * ss), top = L.top;
+  if (G.c.width !== w || G.c.height !== h) { G.c.width = w; G.c.height = h; }
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(G.pr);
+  gl.uniform2f(G.ur, w, h); gl.uniform1f(G.um, smax); gl.uniform1f(G.uq, plain);
+  for (const { S, src, base, deep, uv } of list) {
+    const nv = S.nt * 3, P = new Float32Array(nv*2), V = new Float32Array(nv), tri = S.tri;
+    // smooth the per-triangle values into per-corner values (averaged twice over neighbours),
+    // so the heat map blends across the mesh instead of showing flat triangles
+    const vv = smoothCorners(S, src);
+    for (let t = 0, j = 0; t < S.nt; t++) for (let e = 0; e < 3; e++, j++) { const i = tri[3*t+e]; P[2*j] = (ox + S.px[i]*s2p)*dpr; P[2*j+1] = (top + S.py[i]*s2p)*dpr; V[j] = vv[i]; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.pb); gl.bufferData(gl.ARRAY_BUFFER, P, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(G.ap); gl.vertexAttribPointer(G.ap, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.sb); gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(G.as); gl.vertexAttribPointer(G.as, 1, gl.FLOAT, false, 0, 0);
+    gl.uniform3f(G.ub, base[0]/255, base[1]/255, base[2]/255); gl.uniform3f(G.ud, deep[0]/255, deep[1]/255, deep[2]/255);
+    // texture shading (soft object only): texture coordinates come from the rest shape, so the pattern deforms with it
+    const useTex = uv && TEX.gl && +$('texStr').value > 0;
+    if (useTex) {
+      const U = new Float32Array(nv*2);
+      const tw = Math.max(0.01, +$('texTile').value), th = tw * TEX.h / TEX.w, f = S.sc || 1;   // tiled: one copy of the image every tile-size inches
+      for (let t = 0, j = 0; t < S.nt; t++) for (let e = 0; e < 3; e++, j++) { const i = tri[3*t+e]; U[2*j] = uv[2*i]*f / tw; U[2*j+1] = uv[2*i+1]*f / th; }
+      gl.bindBuffer(gl.ARRAY_BUFFER, G.ub2); gl.bufferData(gl.ARRAY_BUFFER, U, gl.DYNAMIC_DRAW); gl.enableVertexAttribArray(G.au); gl.vertexAttribPointer(G.au, 2, gl.FLOAT, false, 0, 0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TEX.gl); gl.uniform1i(G.ut, 0); gl.uniform1f(G.us, +$('texStr').value);
+    } else { if (G.au >= 0) { gl.disableVertexAttribArray(G.au); gl.vertexAttrib2f(G.au, 0, 0); } gl.uniform1f(G.us, 0); }
+    gl.drawArrays(gl.TRIANGLES, 0, nv);
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(G.c, 0, 0, cv.width, cv.height); ctx.restore();
+  return true;
+}
+function draw2D(list, ox, s2p) {   // fallback without WebGL: flat colours only
+  const top = L.top;
+  for (const { S, base } of list) {
+    ctx.beginPath();
+    for (let t = 0; t < S.nt; t++) { const a = S.tri[3*t], c = S.tri[3*t+1], d = S.tri[3*t+2];
+      ctx.moveTo(ox + S.px[a]*s2p, top + S.py[a]*s2p); ctx.lineTo(ox + S.px[c]*s2p, top + S.py[c]*s2p); ctx.lineTo(ox + S.px[d]*s2p, top + S.py[d]*s2p); ctx.closePath(); }
+    ctx.fillStyle = `rgb(${base.join(',')})`; ctx.fill();
+  }
+}
+const TUBE_RGB = [255, 192, 203], TUBE_DEEP = [227, 11, 93], OBJ_DEEP = [227, 11, 93], EDGE_PINK = '#ff00ff', OBJ_RGB = [255, 133, 161], EDGE_TUBE = '#ffd400', EDGE_OBJ = '#1665ff';
+function draw() {
+  if (!L) return;
+  const { W, H, gut, k, top, tubeH, rulerY, dpr, X } = L, S = sim, s2p = k / IN;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const x0 = X(0), x1 = X(tube.Win);
+  if (!L.fs) { ctx.fillStyle = '#f4f6f8'; ctx.fillRect(gut, top, W - gut, tubeH); }   // grey margins (not in full screen)
+  ctx.fillStyle = BG_COL; ctx.fillRect(x0, top, x1 - x0, tubeH);   // empty space inside the tube
+  if (bgImg && tube.geo) {   // background picture, placed exactly where the profile image sits
+    const s = tube.geo, pp = tube.ppi;
+    ctx.save(); ctx.beginPath(); ctx.rect(gut, top, W - gut, tubeH); ctx.clip();
+    ctx.globalAlpha = +$('bgOp').value;
+    const dx = (+$('bgX').value || 0) * s.w / bgImg.naturalWidth, dy = (+$('bgY').value || 0) * s.h / bgImg.naturalHeight;   // offsets in the background image's own pixels
+    ctx.drawImage(bgImg, X((dx - s.x0) / pp), top + (s.add - s.y0 + dy) / pp * k, s.w / pp * k, s.h / pp * k);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#2b3036'; ctx.fillRect(x0 - 2, top - 7, x1 - x0 + 4, 7); ctx.fillRect(x0 - 2, top + tubeH, x1 - x0 + 4, 7);
+  if ($('cap').checked) { const g = sim.capGap; ctx.fillStyle = '#2b3036'; ctx.fillRect(x1, top - 7, 7, g[0]/IN*k + 7); ctx.fillRect(x1, top + g[1]/IN*k, 7, tubeH - g[1]/IN*k + 7); }
+  ctx.strokeStyle = '#c9d0d6'; ctx.setLineDash([6, 6]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L.fs ? x0 : gut, top + tubeH/2); ctx.lineTo(L.fs ? x1 : W, top + tubeH/2); ctx.stroke(); ctx.setLineDash([]);
+  const mode = $('mode').value, smax = +$('smax').value, ox = gut + L.pad*k, soft = !isRigid() && ob;
+  const pick = B => mode === 'peak' ? B.peak : B.strain;
+  const list = [{ S, src: pick(S), base: TUBE_RGB, deep: TUBE_DEEP }];
+  if (soft) list.push({ S: ob, src: pick(ob), base: OBJ_RGB, deep: OBJ_DEEP, uv: ob.uv });
+  const plainS = mode === 'plain' || (!soft && $('objPr').checked);
+  const fill = it => { if (!glDraw([it], ox, s2p, plainS ? 1 : 0, smax)) draw2D([it], ox, s2p); };
+  const outline = (B, color, lw, g, only) => {
+    const ctx = g || window.__mainCtx; const E = B.E; ctx.beginPath();
+    const eps = 1e-6, Wm = tube.Win * IN, edgeOf = i => B.ry0[i] < eps || B.ry0[i] > B.H - eps ? 1 : B.rx0[i] < eps || B.rx0[i] > Wm - eps ? 2 : 0;
+    for (let e = 0; e < E.length; e += 3) { const a = E[e], c = E[e+1], ea = edgeOf(a); if (ea && edgeOf(c)) continue;   // channel surface only
+      const tch = B.touch && (B.touch[a] || B.touch[c]);
+      if (only === 'touch' ? !tch : (B.touch && B.touch[a] && B.touch[c])) continue;   // contact stretches are drawn separately, in front
+      ctx.moveTo(ox + B.px[a]*s2p, top + B.py[a]*s2p); ctx.lineTo(ox + B.px[c]*s2p, top + B.py[c]*s2p); }
+    ctx.strokeStyle = color; ctx.lineWidth = lw || 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+  };
+  // channel edge drawn first, then the silicone painted over it: any stretch of edge that lies inside pink
+  // (folds, crushed or overlapping spots) is hidden, and only the part bordering the white channel shows
+  {
+    // draw the edge on its own layer, then cut away everything within a line-width of the object,
+    // so the edge never runs under or over the object where they meet
+    const lw = 2 * Math.max(0.25, +$('edgeW').value || 3);   // drawn double width; the silicone covers the inner half
+    if (!draw.ec) { draw.ec = document.createElement('canvas'); draw.eg = draw.ec.getContext('2d'); }
+    const ec = draw.ec, eg = draw.eg;
+    const SS = aaScale(), EW = Math.round(cv.width*SS), EH2 = Math.round(cv.height*SS);
+    if (ec.width !== EW || ec.height !== EH2) { ec.width = EW; ec.height = EH2; }
+    eg.setTransform(1, 0, 0, 1, 0, 0); eg.clearRect(0, 0, ec.width, ec.height); eg.setTransform(dpr*aaScale(), 0, 0, dpr*aaScale(), 0, 0);
+    if ($('edge').checked) outline(S, edgeColor(), lw, eg);
+    cutObject(eg, true);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ec, 0, 0, cv.width, cv.height); ctx.restore();
+  }
+  function cutObject(eg, dilate) {   // erase the object's shape from a layer (optionally a pixel wider)
+    eg.globalCompositeOperation = 'destination-out'; eg.fillStyle = '#000'; eg.strokeStyle = '#000';
+    if (soft) {
+      eg.beginPath();
+      for (let t = 0; t < ob.nt; t++) { const a = ob.tri[3*t], c = ob.tri[3*t+1], d = ob.tri[3*t+2];
+        eg.moveTo(ox + ob.px[a]*s2p, top + ob.py[a]*s2p); eg.lineTo(ox + ob.px[c]*s2p, top + ob.py[c]*s2p); eg.lineTo(ox + ob.px[d]*s2p, top + ob.py[d]*s2p); eg.closePath(); }
+      eg.fill();
+      eg.beginPath(); const E = ob.E;
+      for (let e = 0; e < E.length; e += 3) { const a = E[e], c = E[e+1]; eg.moveTo(ox + ob.px[a]*s2p, top + ob.py[a]*s2p); eg.lineTo(ox + ob.px[c]*s2p, top + ob.py[c]*s2p); }
+      if (dilate) { eg.lineWidth = 2; eg.lineCap = 'round'; eg.lineJoin = 'round'; eg.stroke(); }
+    } else {
+      const sp = st.len / obj.cw * k, ow = obj.w*sp, oh = obj.h*sp, cx = X(st.x), cy = top + (tube.Hin/2 - st.off)*k, rr = 1;
+      eg.drawImage(obj.img, cx - ow/2, cy - oh/2, ow, oh);
+      if (dilate) for (let a = 0; a < 16; a++) eg.drawImage(obj.img, cx - ow/2 + rr*Math.cos(a*Math.PI/8), cy - oh/2 + rr*Math.sin(a*Math.PI/8), ow, oh);
+    }
+    eg.globalCompositeOperation = 'source-over';
+  }
+  fill(list[0]);
+  if ($('wire').checked) {
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 0.5;
+    for (const { S: B } of list) { ctx.beginPath();
+      for (let t = 0; t < B.nt; t++) { const a = B.tri[3*t], c = B.tri[3*t+1], d = B.tri[3*t+2];
+        ctx.moveTo(ox + B.px[a]*s2p, top + B.py[a]*s2p); ctx.lineTo(ox + B.px[c]*s2p, top + B.py[c]*s2p); ctx.lineTo(ox + B.px[d]*s2p, top + B.py[d]*s2p); ctx.closePath(); }
+      ctx.stroke(); }
+  }
+  // object drawn in front of the tube, each with its own outline
+  if (soft) fill(list[1]);
+  else {
+    const sp = st.len / obj.cw * k, ow = obj.w*sp, oh = obj.h*sp, cx = X(st.x), cy = top + (tube.Hin/2 - st.off)*k;
+    // rigid object drawn at screen resolution with the same supersampling as the mesh (edge pixels = share of subsamples inside)
+    const spr = rigidSprite(ow*dpr, oh*dpr, aaScale()), gx = Math.round((cx - ow/2)*dpr), gy = Math.round((cy - oh/2)*dpr);
+    let out = spr.c;
+    if ($('objPr').checked && obj.prD) {
+      if (!obj.prC) { obj.prC = document.createElement('canvas'); obj.prC.width = obj.w; obj.prC.height = obj.h; obj.prI = obj.prC.getContext('2d').createImageData(obj.w, obj.h); }
+      // let pressure soak into the object: a wide blur, so strong contacts reach farther in than weak ones
+      const w = obj.w, h = obj.h, D = obj.prD, r = Math.max(4, Math.round(0.12 / (st.len / obj.cw)));
+      if (!obj.prB || obj.prB.length !== D.length) { obj.prB = new Float32Array(D.length); obj.prT = new Float32Array(D.length); }
+      const B = obj.prB, T = obj.prT; B.set(D);
+      const boxH = (src, dst) => { for (let y = 0; y < h; y++) { let s = 0; const o = y*w;
+          for (let x = -r; x < w + r; x++) { if (x + r < w) s += src[o + x + r]; if (x - r - 1 >= 0) s -= src[o + x - r - 1]; if (x >= 0 && x < w) dst[o + x] = s / (2*r + 1); } } };
+      const boxV = (src, dst) => { for (let x = 0; x < w; x++) { let s = 0;
+          for (let y = -r; y < h + r; y++) { if (y + r < h) s += src[(y + r)*w + x]; if (y - r - 1 >= 0) s -= src[(y - r - 1)*w + x]; if (y >= 0 && y < h) dst[y*w + x] = s / (2*r + 1); } } };
+      boxH(B, T); boxV(T, B); boxH(B, T); boxV(T, B);
+      let mx = 1e-12; for (let i = 0; i < B.length; i++) if (obj.mask[i] && B[i] > mx) mx = B[i];
+      obj.prBMax = Math.max(mx, (obj.prBMax || 0) * 0.97);
+      const d = obj.prI.data, inv = 1 / obj.prBMax;
+      for (let i = 0; i < B.length; i++) {
+        const a = obj.cov[i] > 0 ? Math.min(1, B[i]*inv) : 0;
+        if (a < 0.06) { d[4*i+3] = 0; continue; }
+        d[4*i] = 150 + 105*a; d[4*i+1] = 100 + 130*a; d[4*i+2] = 15 + 110*a*a; d[4*i+3] = 255 * Math.min(1, 0.15 + 1.1*a) * obj.cov[i];   // dim gold -> bright gold
+      }
+      obj.prC.getContext('2d').putImageData(obj.prI, 0, 0);
+      // gold drawn only inside the object's antialiased shape
+      const tg = spr.tg; tg.globalCompositeOperation = 'copy'; tg.drawImage(spr.c, 0, 0);
+      tg.globalCompositeOperation = 'source-atop'; tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high';
+      tg.drawImage(obj.prC, 0, 0, spr.c.width, spr.c.height); tg.globalCompositeOperation = 'source-over';
+      out = spr.t;
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(out, gx, gy); ctx.restore();
+  }
+  // where the silicone touches the object, draw its edge in front (on the silicone side, never over the object)
+  {
+    const ec = draw.ec, eg = draw.eg;
+    eg.setTransform(1, 0, 0, 1, 0, 0); eg.clearRect(0, 0, ec.width, ec.height); eg.setTransform(dpr*aaScale(), 0, 0, dpr*aaScale(), 0, 0);
+    if ($('edge').checked) outline(S, edgeColor(), 2 * Math.max(0.25, +$('edgeW').value || 3), eg, 'touch');
+    // keep only a thin band hugging the object's outline, so folded silicone near the contact never shows a line
+    if (!draw.rc) { draw.rc = document.createElement('canvas'); draw.rg = draw.rc.getContext('2d'); }
+    const rc = draw.rc, rg = draw.rg, band = Math.max(0.25, +$('edgeW').value || 3) + 0.5;
+    if (rc.width !== ec.width || rc.height !== ec.height) { rc.width = ec.width; rc.height = ec.height; }
+    rg.setTransform(1, 0, 0, 1, 0, 0); rg.clearRect(0, 0, rc.width, rc.height); rg.setTransform(dpr*aaScale(), 0, 0, dpr*aaScale(), 0, 0);
+    rg.fillStyle = '#000'; rg.strokeStyle = '#000';
+    if (soft) {
+      rg.beginPath(); const E = ob.E;
+      for (let e = 0; e < E.length; e += 3) { const a = E[e], c = E[e+1]; rg.moveTo(ox + ob.px[a]*s2p, top + ob.py[a]*s2p); rg.lineTo(ox + ob.px[c]*s2p, top + ob.py[c]*s2p); }
+      rg.lineWidth = 2*band; rg.lineCap = 'round'; rg.lineJoin = 'round'; rg.stroke();
+    } else {
+      const sp = st.len / obj.cw * k, ow = obj.w*sp, oh = obj.h*sp, cx = X(st.x), cy = top + (tube.Hin/2 - st.off)*k;
+      for (let a = 0; a < 24; a++) for (const rr of [band/2, band]) rg.drawImage(obj.img, cx - ow/2 + rr*Math.cos(a*Math.PI/12), cy - oh/2 + rr*Math.sin(a*Math.PI/12), ow, oh);
+    }
+    eg.save(); eg.setTransform(1, 0, 0, 1, 0, 0); eg.globalCompositeOperation = 'destination-in'; eg.drawImage(rc, 0, 0); eg.restore();
+    cutObject(eg, false);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ec, 0, 0, cv.width, cv.height); ctx.restore();
+  }
+  // horizontal ruler
+  ctx.fillStyle = '#fbf8e6'; ctx.fillRect(x0, rulerY, x1 - x0, 30);
+  ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = 1; ctx.fillStyle = '#4b545c'; ctx.font = '12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.beginPath();
+  const lblStep = k < 40 ? 2 : 1;
+  for (let i = 0; i <= Math.floor(tube.Win * 8 + 1e-6); i++) {
+    const x = X(i/8), len = i % 8 === 0 ? 14 : i % 4 === 0 ? 10 : i % 2 === 0 ? 7 : 4;
+    ctx.moveTo(x + .5, rulerY); ctx.lineTo(x + .5, rulerY + len);
+    if (i % 8 === 0 && (i/8) % lblStep === 0) ctx.fillText(String(i/8), x, rulerY + 15);
+  }
+  ctx.stroke();
+  ctx.textAlign = 'left'; ctx.fillText('in', x1 + 4 < W - 14 ? x1 + 4 : x1 - 14, rulerY + 15);
+  // object position marker on the ruler
+  { const [lo, hi] = posRange(); ctx.save(); ctx.strokeStyle = 'rgba(43,48,54,.75)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath();
+    if (hi < tube.Win - 1e-3) { const lx = X(hi); ctx.moveTo(lx, top); ctx.lineTo(lx, rulerY + 30); }
+    if (lo > 1e-3) { const lx = X(lo); ctx.moveTo(lx, top); ctx.lineTo(lx, rulerY + 30); }
+    ctx.stroke(); ctx.setLineDash([]);
+    for (const [v, plus] of [[lo, false], [hi, true]]) {   // − marks the range minimum, + the maximum
+      const bx = X(v), by = rulerY + 7; ctx.fillStyle = '#2b3036'; ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx - 3.2, by); ctx.lineTo(bx + 3.2, by);
+      if (plus) { ctx.moveTo(bx, by - 3.2); ctx.lineTo(bx, by + 3.2); } ctx.stroke();
+    }
+    ctx.restore(); }
+  const mx = X(st.x + st.len/2); ctx.strokeStyle = '#e8251a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(mx, rulerY - 2); ctx.lineTo(mx, rulerY + 30); ctx.stroke();
+  // vertical ruler (0 = centreline); hidden in full screen
+  if (!L.fs) {
+  ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = 1; ctx.fillStyle = '#4b545c'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.beginPath();
+  const half = tube.Hin / 2, n8 = Math.floor(half*8 + 1e-6);
+  for (let i = -n8; i <= n8; i++) {
+    const y = top + (half - i/8)*k, len = i % 8 === 0 ? 10 : i % 4 === 0 ? 7 : 4;
+    ctx.moveTo(gut - len, y + .5); ctx.lineTo(gut, y + .5);
+    if (i % (k >= 90 ? 4 : 8) === 0) ctx.fillText((i/8 > 0 ? '+' : '') + (i/8), gut - 12, y);
+  }
+  ctx.moveTo(gut + .5, top); ctx.lineTo(gut + .5, top + tubeH); ctx.stroke();
+  }
+}
+
+/* ---------- loop ---------- */
+function frame(t) {
+  const dt = st.lastT ? Math.min(0.05, (t - st.lastT) / 1000) : 1/60; st.lastT = t;
+  if (sim && obj) {
+    step(); draw();
+    st.frames++; st.acc += dt;
+    if (st.acc > 0.5) { st.fps = st.frames / st.acc; st.frames = 0; st.acc = 0; updateStat(); }
+  }
+  requestAnimationFrame(frame);
+}
+function updateStat() {
+}
+
+/* ---------- UI ---------- */
+function setObject(o, len) {
+  obj = o; st.lenT = len ?? st.lenT; st.len = st.lenT;
+  document.querySelectorAll('#presets button').forEach(b => b.setAttribute('aria-pressed', b.textContent === o.label));
+  setSizeUI(); buildObjectBody();
+}
+$('presets').innerHTML = Object.keys(PRESETS).map(n => `<button type="button" aria-pressed="false">${n}</button>`).join('');
+$('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setObject(presetObject(b.textContent), PRESETS[b.textContent].len); srcMeta.obj = null; } });
+$('objFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { $('err').textContent = ''; setObject(makeObject(pixels(await loadImg(await fileURL(f)), 320), f.name)); srcMeta.obj = fileMeta(f); }
+  catch (er) { $('err').textContent = er.message; }
+});
+$('len').addEventListener('input', e => { st.lenT = +e.target.value; setSizeUI(); });
+$('lenNum').addEventListener('change', e => { const v = +e.target.value; if (v > 0) { st.lenT = v; setSizeUI(); } });
+$('off').addEventListener('input', e => { const v = +e.target.value; if (Number.isFinite(v)) st.offT = Math.max(-tube.Hin/2, Math.min(tube.Hin/2, v)); });
+$('lim').addEventListener('input', () => { if (+$('lim').value < +$('limL').value) $('lim').value = $('limL').value; if (tube) syncPosSlider(); });
+$('limL').addEventListener('input', () => { if (+$('limL').value > +$('lim').value) $('limL').value = $('lim').value; if (tube) syncPosSlider(); });
+$('pos').addEventListener('input', e => { if (EV.on) { e.target.value = st.edge; return; } const [a, b] = posRange(); st.edge = Math.max(a, Math.min(b, +e.target.value)); e.target.value = st.edge; if (st.playing) { st.playing = false; setPlayIcon(false); } });
+$('fsBtn').addEventListener('click', async () => {
+  $('fsBtn').blur();   // so Space goes to play/pause, not this button
+  try {
+    if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else await (fig.requestFullscreen || fig.webkitRequestFullscreen).call(fig);
+  } catch (e) {}
+});
+const onFs = () => { const b = $('fsBtn'), on = isFs(); b.innerHTML = on ? ICON_FS_EXIT : ICON_FS; b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen'); b.title = on ? 'Exit full screen (Esc)' : 'Full screen'; if (on) fig.style.height = ''; if (tube) layout(); };
+document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
+addEventListener('keydown', e => { if (e.code === 'Space' && !/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(document.activeElement?.tagName || '')) { e.preventDefault(); $('play').click(); } });
+$('fsPlay').addEventListener('click', () => { $('fsPlay').blur(); $('play').click(); });
+$('play').addEventListener('click', () => {
+  if (EV.on) return;
+  $('play').blur();
+  st.playing = !st.playing; setPlayIcon(st.playing);
+  if (st.playing) { const [a, b] = posRange(); if (st.edge >= b - 1e-3) st.dir = -1; else if (st.edge <= a + 1e-3) st.dir = 1; }
+});
+$('reset').addEventListener('click', resetSim);
+$('rigid').addEventListener('change', () => { if (!isRigid()) buildObjectBody(); outs(); });
+// past Shore 00-90 the slider keeps going in stiffness; Shore 00 tops out at 100, so harder settings are shown as Shore A (Gent's relation)
+function hardLabel(s) {
+  const E = material(s).E, M = E / 1e6, kpa = E >= 1e6 ? `${M.toFixed(1)} MPa` : `${Math.round(E/1000)} kPa`;
+  if (s <= 90) return `Shore 00-${s} · ≈ ${kpa}`;
+  const A = (M*0.137505*254 - 0.0981*56) / (0.0981*7.62336 + M*0.137505*2.54);
+  return `≈ Shore A ${Math.round(A)} · ≈ ${kpa}`;
+}
+const outs = () => {
+  $('texTileOut').textContent = `${(+$('texTile').value).toFixed(2)} in`;
+  $('edgeWOut').textContent = `${(+$('edgeW').value).toFixed(2).replace(/\.?0+$/, '')} px`;
+  $('texStrOut').textContent = `${Math.round(+$('texStr').value*100)}%`;
+  $('aaOut').textContent = +$('aa').value ? `${1 + +$('aa').value}× supersampling` : 'off';
+  $('spdOut').textContent = `${(+$('spd').value).toFixed(2)} in/s`;
+  $('fricOut').textContent = (+$('fric').value).toFixed(2);
+  $('smaxOut').textContent = `${Math.round(+$('smax').value*100)}%`;
+  $('shoreOut').textContent = hardLabel(+$('shore').value);
+  $('oshoreOut').textContent = isRigid() ? 'rigid' : hardLabel(+$('oshore').value);
+  $('oshore').disabled = isRigid(); $('objPr').disabled = !isRigid();
+  $('legend').hidden = $('mode').value === 'plain';
+};
+['spd', 'fric', 'smax', 'shore', 'oshore', 'mode', 'aa', 'texStr', 'edgeW', 'texTile'].forEach(id => $(id).addEventListener('input', outs)); outs();
+$('objPr').addEventListener('change', () => { if (obj) { obj.prD = null; obj.prF = null; } });
+$('mode').addEventListener('change', () => { clearHeat(); outs(); });
+$('texFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { setTexture(await loadImg(await fileURL(f))); srcMeta.tex = fileMeta(f); } catch (er) { $('err').textContent = 'Could not read that texture image.'; } });
+$('texClear').addEventListener('click', () => { setTexture(null); srcMeta.tex = null; $('texFile').value = ''; });
+const applyEdgeCol = () => { const c = parseColour($('edgeCol').value); $('edgeCol').style.borderColor = c ? '' : 'var(--red)'; if (c) { EDGE_COL = c; $('edgeSw').style.background = c; } };
+$('edgeCol').addEventListener('input', applyEdgeCol);
+const applyBgCol = () => { const c = parseColour($('bgCol').value); $('bgCol').style.borderColor = c ? '' : 'var(--red)'; if (c) { BG_COL = c; $('bgSw').style.background = c; } };
+$('bgCol').addEventListener('input', applyBgCol);
+$('pmap').addEventListener('change', () => { $('mode').value = $('pmap').checked ? 'live' : 'plain'; clearHeat(); outs(); });
+$('res').addEventListener('change', resetSim);
+async function loadTube(src) {
+  try {
+    $('err').textContent = '';
+    const im = await loadImg(src); tube = processTube(pixels(im, 3000), +$('ppi').value || 232); tube.src = src;
+    resetSim(); layout();
+  } catch (er) { $('err').textContent = er.message || 'Could not read that image.'; }
+}
+$('bgFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { bgImg = await loadImg(await fileURL(f)); srcMeta.bg = fileMeta(f); } catch (er) { $('err').textContent = 'Could not read that background image.'; } });
+$('bgClear').addEventListener('click', () => { bgImg = null; srcMeta.bg = null; $('bgFile').value = ''; });
+$('ppi').addEventListener('change', () => { if (tube) loadTube(tube.src); });
+$('wall').addEventListener('change', () => { if (tube) loadTube(tube.src); });
+['anchor', 'bonded'].forEach(id => $(id).addEventListener('change', resetSim));
+// drag the object
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  if (!L || EV.on) return; const r = cv.getBoundingClientRect(), xin = (e.clientX - r.left - L.gut) / L.k - L.pad;
+  if (Math.abs(xin - st.x) < st.len/2 + 0.3) { drag = xin - st.x; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; st.playing = false; setPlayIcon(false); }
+});
+cv.addEventListener('pointermove', e => {
+  if (drag == null) return; const r = cv.getBoundingClientRect(), xin = (e.clientX - r.left - L.gut) / L.k - L.pad;
+  const [a, b] = posRange(); st.edge = Math.max(a, Math.min(b, xin - drag + st.len/2)); $('pos').value = st.edge;
+});
+const endDrag = () => { drag = null; cv.style.cursor = ''; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+const ro = new ResizeObserver(() => { if (tube) layout(); }); ro.observe(fig);
+
+setPlayIcon(false);
+setObject(presetObject('Ball'), PRESETS.Ball.len);
+/* ---------- project save / load (.tube.json) ---------- */
+// Settings are saved as values; images are saved by file name and must sit in the same folder as the .tube.json.
+// Hosted over http(s): images are fetched by relative path. Opened from disk (file://): the folder is searched
+// (remembered folder if the browser still allows it, otherwise you pick it, starting in the project's folder).
+const SET_IDS = ['bgCol', 'texTile', 'edgeW', 'texStr', 'edgeCol', 'limL', 'aa', 'edge', 'lim', 'res', 'ppi', 'wall', 'anchor', 'bonded', 'cap', 'bgOp', 'bgX', 'bgY', 'oshore', 'rigid', 'off', 'spd', 'loop', 'shore', 'fric', 'mode', 'smax', 'wire', 'objPr'];
+const srcMeta = { tube: null, obj: null, bg: null, tex: null };
+let projHandle = null, projName = '';
+const fileMeta = f => f ? { name: f.name, size: f.size, lastModified: f.lastModified } : null;
+const say = (m, bad) => { const e = $('projMsg'); e.textContent = m; e.style.color = bad ? 'var(--red)' : ''; };
+const isHttp = /^https?:$/.test(location.protocol);
+const kv = (() => {
+  let dbp = null;
+  const open = () => dbp ??= new Promise((res, rej) => { const r = indexedDB.open('tube-sim', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const run = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('kv', mode); const q = fn(t.objectStore('kv')); t.oncomplete = () => res(q?.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => run('readonly', s => s.get(k)).catch(() => null), set: (k, v) => run('readwrite', s => s.put(v, k)).catch(() => {}) };
+})();
+const folderKey = n => 'projectFolder:' + n.toLowerCase();
+
+function projectData() {
+  const settings = {};
+  for (const id of SET_IDS) { const e = $(id); if (e) settings[id] = e.type === 'checkbox' ? e.checked : e.value; }
+  return {
+    app: 'Silicone Tube Simulator', version: 1, saved: new Date().toISOString(), settings,
+    crossSections: XS.list.map(x => x.builtin ? { name: x.name, builtin: true } : { name: x.name, data: x.src }), crossSection: XS.cur,
+    background: srcMeta.bg, texture: srcMeta.tex,
+    object: { preset: !srcMeta.obj && obj && PRESETS[obj.label] ? obj.label : null, image: srcMeta.obj, length: st.lenT },
+    position: st.edge, positionIs: 'object right edge, inches from tube left end',
+  };
+}
+async function saveProject(saveAs) {
+  const name = (projName || 'tube') + '.tube.json';
+  const blob = new Blob([JSON.stringify(projectData(), null, 2)], { type: 'application/json' });
+  let h = !saveAs && projHandle ? projHandle : null;
+  if (!h && window.showSaveFilePicker) {
+    try { h = await showSaveFilePicker({ id: 'tube-project', suggestedName: name, types: [{ description: 'Tube project', accept: { 'application/json': ['.json'] } }] }); }
+    catch (e) { if (e.name === 'AbortError') return; h = null; }
+  }
+  try {
+    if (h) {
+      const w = await h.createWritable(); await w.write(blob); await w.close();
+      projHandle = h; projName = h.name.replace(/\.json$/i, '').replace(/\.tube$/i, '');
+      say(`Saved ${h.name} · keep its images in the same folder · Ctrl+S saves again`);
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 15000); say(`Downloaded ${name} · put it in the same folder as its images`);
+    }
+  } catch (e) { say(`Couldn’t save: ${e.message}`, true); }
+}
+
+async function searchFolder(dir, missing, found) {
+  const want = new Map(missing.map(([k, m]) => [m.name.toLowerCase(), k]));
+  for await (const [name, h] of dir.entries()) {
+    if (h.kind !== 'file') continue;
+    const k = want.get(name.toLowerCase());
+    if (k && !found[k]) found[k] = await h.getFile();
+  }
+}
+function matchFiles(files, missing, found) {
+  for (const f of files) for (const [k, m] of missing) if (!found[k] && f.name.toLowerCase() === m.name.toLowerCase()) found[k] = f;
+}
+function findDialog(need, found, projFile, handle) {
+  return new Promise(resolve => {
+    const box = $('findBox'), list = box.querySelector('.flist');
+    const LABEL = { tube: 'Tube profile', obj: 'Object', bg: 'Background', tex: 'Texture' };
+    const render = () => {
+      list.innerHTML = '';
+      let miss = 0;
+      for (const [k, m] of need) {
+        const ok = !!found[k]; if (!ok) miss++;
+        const row = document.createElement('div'); row.className = 'frow';
+        row.innerHTML = `<b class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'}</b><span></span>`;
+        row.querySelector('span').textContent = `${LABEL[k]}: ${m.name}${ok ? '' : ' — not found'}`;
+        list.appendChild(row);
+      }
+      box.querySelector('[data-a=open]').textContent = miss ? `Open without ${miss}` : 'Open project';
+      return miss;
+    };
+    const finish = v => { box.hidden = true; resolve(v); };
+    const missingNow = () => need.filter(([k]) => !found[k]);
+    box.querySelector('[data-a=folder]').onclick = async () => {
+      if (window.showDirectoryPicker) {
+        try {
+          const dir = await showDirectoryPicker(handle ? { mode: 'read', startIn: handle } : { id: 'tube-images', mode: 'read' });
+          await searchFolder(dir, missingNow(), found); kv.set(folderKey(projFile), dir);
+          if (!render()) finish(true);
+        } catch (e) { if (e.name !== 'AbortError') say(`Folder search failed: ${e.message}`, true); }
+      } else { const inp = $('findFolder'); inp.onchange = () => { matchFiles([...inp.files], missingNow(), found); inp.value = ''; if (!render()) finish(true); }; inp.click(); }
+    };
+    box.querySelector('[data-a=files]').onclick = () => { const inp = $('findFiles'); inp.onchange = () => { matchFiles([...inp.files], missingNow(), found); inp.value = ''; if (!render()) finish(true); }; inp.click(); };
+    box.querySelector('[data-a=open]').onclick = () => finish(true);
+    box.querySelector('[data-a=cancel]').onclick = () => finish(false);
+    box.querySelector('h2').textContent = `Find the images for “${projFile}”`;
+    box.querySelector('[data-a=folder]').textContent = handle && window.showDirectoryPicker ? 'Look in the project’s folder…' : 'Choose the project’s folder…';
+    render(); box.hidden = false;
+  });
+}
+
+async function openProject(file, handle, baseUrl) {
+  let p;
+  try { p = JSON.parse(await file.text()); } catch { say(`${file.name} isn’t a valid project file.`, true); return; }
+  if (p?.app !== 'Silicone Tube Simulator') { say(`${file.name} isn’t a tube project.`, true); return; }
+  const need = [['tube', p.tubeImage], ['obj', p.object?.image], ['bg', p.background], ['tex', p.texture]].filter(([, m]) => m && m.name);
+  const found = {};
+  if (isHttp || baseUrl) {   // hosted: images sit beside the project, fetch by relative path
+    const base = baseUrl || location.href;
+    for (const [k, m] of need) {
+      try { const r = await fetch(new URL(m.name, base)); if (r.ok) found[k] = new File([await r.blob()], m.name, { lastModified: m.lastModified || Date.now() }); } catch (e) {}
+    }
+  }
+  const missing = () => need.filter(([k]) => !found[k]);
+  if (missing().length && !baseUrl) {
+    const dir = await kv.get(folderKey(file.name));
+    try { if (dir && (await dir.queryPermission({ mode: 'read' })) === 'granted') await searchFolder(dir, missing(), found); } catch (e) {}
+  }
+  if (missing().length && !(await findDialog(need, found, file.name, handle))) { say('Project not opened.'); return; }
+  await applyProject(p, found);
+  projHandle = handle || null; projName = file.name.replace(/\.json$/i, '').replace(/\.tube$/i, '');
+  const lost = missing().map(([, m]) => m.name);
+  say(lost.length ? `Opened ${file.name} · missing: ${lost.join(', ')}` : `Opened ${file.name}`, !!lost.length);
+}
+async function applyProject(p, found) {
+  const s = p.settings || {};
+  for (const id of SET_IDS) if (id in s) { const e = $(id); if (!e) continue; if (e.type === 'checkbox') e.checked = !!s[id]; else e.value = s[id]; }
+  $('pmap').checked = $('mode').value !== 'plain';
+  applyEdgeCol(); applyBgCol();
+  outs();
+  st.offT = Number.isFinite(+$('off').value) ? +$('off').value : 0;
+  // background
+  bgImg = null; srcMeta.bg = null;
+  if (found.bg) { try { bgImg = await loadImg(await fileURL(found.bg)); srcMeta.bg = fileMeta(found.bg); } catch (e) {} }
+  // object
+  setTexture(null); srcMeta.tex = null;
+  if (found.tex) { try { setTexture(await loadImg(await fileURL(found.tex))); srcMeta.tex = fileMeta(found.tex); } catch (e) {} }
+  const len = +p.object?.length || null;
+  if (found.obj) { try { setObject(makeObject(pixels(await loadImg(await fileURL(found.obj)), 320), found.obj.name), len); srcMeta.obj = fileMeta(found.obj); } catch (e) {} }
+  else if (p.object?.preset && PRESETS[p.object.preset]) { setObject(presetObject(p.object.preset), len || PRESETS[p.object.preset].len); srcMeta.obj = null; }
+  else if (len) { st.lenT = len; setSizeUI(); }
+  // tube (rebuilds the simulation)
+  const builtin = { name: 'Blocks (built in)', src: DEFAULT_TUBE, builtin: true };
+  if (Array.isArray(p.crossSections) && p.crossSections.length) {
+    XS.list = p.crossSections.map(x => x.builtin ? { ...builtin, name: x.name || builtin.name } : { name: x.name || 'Cross-section', src: x.data }).filter(x => x.src);
+    if (!XS.list.length) XS.list = [builtin];
+    const pickItem = XS.list[Math.max(0, Math.min(XS.list.length - 1, Number.isInteger(p.crossSection) ? p.crossSection : 0))];
+    await xsSelect(xsSortTo(pickItem));
+  } else {   // older projects: one cross-section image kept beside the project file
+    XS.list = [builtin];
+    let pickItem = builtin;
+    if (found.tube) XS.list.push(pickItem = { name: found.tube.name.replace(/\.[^.]+$/, ''), src: await fileURL(found.tube) });
+    await xsSelect(xsSortTo(pickItem));
+  }
+  if (Number.isFinite(p.position)) { const [a, b] = posRange(); st.edge = Math.max(a, Math.min(b, p.position)); $('pos').value = st.edge; }
+}
+async function openProjectPicker() {
+  if (window.showOpenFilePicker) {
+    try { const [h] = await showOpenFilePicker({ id: 'tube-project', types: [{ description: 'Tube project', accept: { 'application/json': ['.json'] } }] }); await openProject(await h.getFile(), h); if (h.name.toLowerCase() === DEMO_PROJECT.toLowerCase()) kv.set('demoHandle', h); }
+    catch (e) { if (e.name !== 'AbortError') say(`Couldn’t open: ${e.message}`, true); }
+  } else $('projFile').click();
+}
+$('projOpen').addEventListener('click', openProjectPicker);
+$('projSave').addEventListener('click', () => saveProject(false));
+$('projSaveAs').addEventListener('click', () => saveProject(true));
+$('projFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openProject(f, null); });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(e.shiftKey); } });
+addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(it => it.kind === 'file')) e.preventDefault(); });
+addEventListener('drop', async e => {
+  const item = [...(e.dataTransfer?.items || [])].find(it => it.kind === 'file' && /\.json$/i.test(it.getAsFile()?.name || ''));
+  if (!item) return;
+  e.preventDefault();
+  const h = item.getAsFileSystemHandle ? await item.getAsFileSystemHandle().catch(() => null) : null;
+  openProject(item.getAsFile(), h);
+});
+// hosted with ?project=name.tube.json: open that project from beside the page
+async function openFromUrl() {
+  const q = new URLSearchParams(location.search).get('project');
+  if (!q || !isHttp) return false;
+  try { const url = new URL(q, location.href), r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    await openProject(new File([await r.blob()], url.pathname.split('/').pop()), null, url.href); return true; }
+  catch (e) { say(`Couldn’t load ${q}: ${e.message}`, true); return false; }
+}
+
+
+/* ---------- evaluate: one full stroke in (− to +) and back out, with measurements ---------- */
+const EV = { on: false, phase: '', wait: 0, fw: [], bw: [] };
+function contactArea() {   // silicone surface touching the object right now (revolved, m²)
+  const S = sim, E = S.E; let A = 0;
+  for (let e = 0; e < E.length; e += 3) {
+    const a = E[e], b = E[e+1]; if (!(S.touch[a] && S.touch[b])) continue;
+    A += Math.hypot(S.px[b] - S.px[a], S.py[b] - S.py[a]) * Math.PI * Math.abs((S.py[a] + S.py[b]) / 2 - S.yc);
+  }
+  return A;
+}
+function objectArea() {    // the object's own surface area (revolved about its axis, m²), at its current size
+  if (!ob) return 0; const E = ob.E, sc = st.len / ob.len0; let A = 0;
+  for (let e = 0; e < E.length; e += 3) {
+    const a = E[e], b = E[e+1];
+    A += Math.hypot(ob.rx0[b] - ob.rx0[a], ob.ry0[b] - ob.ry0[a]) * sc * Math.PI * Math.abs((ob.ry0[a] + ob.ry0[b]) / 2) * sc;
+  }
+  return A;
+}
+function evalTick() {      // drives the object; called at the start of each step while evaluating
+  const [lo, hi] = posRange(), v = Math.max(0.1, +$('spd').value) / 60;
+  if (EV.phase === 'goto') { st.edge += Math.sign(lo - st.edge) * Math.min(Math.abs(lo - st.edge), 4/60); if (Math.abs(st.edge - lo) < 1e-6 && Math.abs(st.x + st.len/2 - lo) < 1e-3) { EV.phase = 'settle'; EV.wait = 30; } }
+  else if (EV.phase === 'settle') { if (--EV.wait <= 0) EV.phase = 'in'; }
+  else if (EV.phase === 'in') { st.edge = Math.min(hi, st.edge + v); if (st.edge >= hi - 1e-9 && Math.abs(st.x + st.len/2 - hi) < 1e-3) { EV.phase = 'hold'; EV.wait = 15; } }
+  else if (EV.phase === 'hold') { if (--EV.wait <= 0) EV.phase = 'out'; }
+  else if (EV.phase === 'out') { st.edge = Math.max(lo, st.edge - v); if (st.edge <= lo + 1e-9 && Math.abs(st.x + st.len/2 - lo) < 1e-3) evalFinish(); }
+  $('pos').value = st.edge;
+  if (!EV.on) return;   // just finished
+  const span = Math.max(1e-6, hi - lo), done = EV.phase === 'in' ? (st.edge - lo) / span / 2 : EV.phase === 'hold' ? 0.5 : EV.phase === 'out' ? 0.5 + (hi - st.edge) / span / 2 : 0;
+  $('evalBtn').textContent = `Stop (${Math.round(done*100)}%)`;
+}
+function evalRecord(F, fn) {   // called at the end of each step while evaluating
+  if (EV.phase !== 'in' && EV.phase !== 'out') return;
+  const s = { x: st.x + st.len/2, F, fn, area: contactArea(), aobj: objectArea() };
+  (EV.phase === 'in' ? EV.fw : EV.bw).push(s);
+}
+function evalStart() {
+  if (EV.on) { evalStop('Evaluation stopped.'); return; }
+  st.playing = false; setPlayIcon(false);
+  Object.assign(EV, { on: true, phase: 'goto', wait: 0, fw: [], bw: [] });
+  document.body.classList.add('evaluating');
+  $('evalOut').hidden = true;
+}
+function evalStop(msg) {
+  EV.on = false; EV.phase = ''; document.body.classList.remove('evaluating');
+  $('evalBtn').textContent = 'Evaluate';
+  if (msg) { $('evalOut').hidden = false; $('evalGrid').innerHTML = ''; $('evalNote').textContent = msg; $('evalChart').innerHTML = ''; }
+}
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+const sd = a => { const m = mean(a); return a.length ? Math.sqrt(mean(a.map(v => (v - m) ** 2))) : 0; };
+const pct = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.floor(q * (s.length - 1))))]; };
+function evalFinish() {
+  const fw = EV.fw, bw = EV.bw, all = fw.concat(bw);
+  evalStop();
+  const inC = fw.filter(s => s.area > 1e-9);
+  // tightness: total normal (squeezing) force divided by total contact area, over the whole stroke
+  const sumA = all.reduce((t, s) => t + s.area, 0), sumF = all.reduce((t, s) => t + s.fn, 0);
+  const tight = sumA > 0 ? sumF / sumA / 1000 : 0;                                  // kPa
+  const avgN = mean(inC.map(s => s.fn));
+  // variance: how much pressure and contact change along the stroke in (coefficient of variation)
+  const pArr = inC.map(s => s.fn / s.area), fArr = fw.map(s => s.aobj > 0 ? Math.min(1, s.area / s.aobj) : 0);
+  const cvP = mean(pArr) > 0 ? sd(pArr) / mean(pArr) : 0, cvC = mean(fArr) > 0 ? sd(fArr) / mean(fArr) : 0;
+  // contact rating: share of the object's surface touching the silicone, on average and the level held 90% of the stroke
+  const cMean = mean(fArr), cSteady = pct(fArr, 0.1);
+  // penetration / extraction: axial resistance moving right / left, average, peak and work done
+  const pen = fw.map(s => Math.max(0, s.F)), ext = bw.map(s => Math.max(0, -s.F));
+  const work = (arr, list) => { let w = 0; for (let i = 1; i < list.length; i++) w += arr[i] * Math.abs(list[i].x - list[i-1].x) * IN; return w * 1000; };   // mJ
+  const R = {
+    tightness_kPa: tight, avgSqueeze_N: avgN, pressureVariation_pct: cvP*100, contactVariation_pct: cvC*100,
+    contactAvg_pct: cMean*100, contactSteady_pct: cSteady*100,
+    penetrationAvg_N: mean(pen), penetrationPeak_N: Math.max(0, ...pen), penetrationWork_mJ: work(pen, fw),
+    extractionAvg_N: mean(ext), extractionPeak_N: Math.max(0, ...ext), extractionWork_mJ: work(ext, bw),
+  };
+  EV.last = { R, fw, bw };
+  const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
+  const tiles = [
+    ['Overall tightness', `${f1(tight)} kPa`, `Average contact pressure over the whole stroke · average squeeze ${f2(avgN)} N`],
+    ['Variance', `±${Math.round((cvP*100 + cvC*100) / 2)}%`, `Pressure varies ±${Math.round(cvP*100)}%, contact area ±${Math.round(cvC*100)}% going in`],
+    ['Contact rating', `${Math.round(cMean*100)}%`, `of the object’s surface touching on average · at least ${Math.round(cSteady*100)}% for 90% of the stroke`],
+    ['Penetration', `${f2(R.penetrationAvg_N)} N`, `Average resistance moving right · peak ${f2(R.penetrationPeak_N)} N · ${f1(R.penetrationWork_mJ)} mJ of work`],
+    ['Extraction', `${f2(R.extractionAvg_N)} N`, `Average resistance moving left · peak ${f2(R.extractionPeak_N)} N · ${f1(R.extractionWork_mJ)} mJ of work`],
+  ];
+  $('evalGrid').innerHTML = tiles.map(() => '<div class="etile"><div class="ek"></div><div class="ev"></div><div class="ed"></div></div>').join('');
+  [...$('evalGrid').children].forEach((el, i) => { el.querySelector('.ek').textContent = tiles[i][0]; el.querySelector('.ev').textContent = tiles[i][1]; el.querySelector('.ed').textContent = tiles[i][2]; });
+  const [lo, hi] = posRange();
+  $('evalNote').textContent = `Stroke ${f2(lo)}″ → ${f2(hi)}″ and back at ${f2(+$('spd').value)} in/s · tube Shore 00-${$('shore').value}, object ${isRigid() ? 'rigid' : 'Shore 00-' + $('oshore').value}, friction ${$('fric').value}. Forces are model estimates for comparing designs.`;
+  evalChart(fw, bw, lo, hi);
+  $('evalOut').hidden = false;
+}
+function evalChart(fw, bw, lo, hi) {   // resistance along the stroke: going in (right) and coming out (left)
+  const W = 640, H = 150, pl = 40, pr = 10, pt = 10, pb = 24, pts = (list, sgn) => list.map(s => [s.x, Math.max(0, sgn * s.F)]);
+  const a = pts(fw, 1), b = pts(bw, -1), ymax = Math.max(1e-6, ...a.map(p => p[1]), ...b.map(p => p[1])) * 1.1;
+  const X = x => pl + (x - lo) / Math.max(1e-6, hi - lo) * (W - pl - pr), Y = y => H - pb - y / ymax * (H - pt - pb);
+  const path = arr => { const step = Math.max(1, Math.floor(arr.length / 300)); let d = ''; for (let i = 0; i < arr.length; i += step) d += (d ? 'L' : 'M') + X(arr[i][0]).toFixed(1) + ' ' + Y(arr[i][1]).toFixed(1); return d; };
+  let ticks = ''; for (let i = Math.ceil(lo); i <= Math.floor(hi); i++) ticks += `<line x1="${X(i)}" x2="${X(i)}" y1="${H-pb}" y2="${H-pb+4}" stroke="#8a8f94"/><text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#4b545c">${i}″</text>`;
+  $('evalChart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Resistance along the stroke">
+    <line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="#8a8f94"/>${ticks}
+    <text x="4" y="${pt+8}" font-size="11" fill="#4b545c">${ymax.toFixed(1)} N</text><text x="4" y="${H-pb}" font-size="11" fill="#4b545c">0</text>
+    <path d="${path(a)}" fill="none" stroke="#e30b5d" stroke-width="2"/><path d="${path(b)}" fill="none" stroke="#2b6cd8" stroke-width="2"/>
+    <text x="${W-pr}" y="${pt+8}" text-anchor="end" font-size="11" fill="#e30b5d">— penetration (moving right)</text>
+    <text x="${W-pr}" y="${pt+22}" text-anchor="end" font-size="11" fill="#2b6cd8">— extraction (moving left)</text></svg>`;
+}
+$('evalBtn').addEventListener('click', evalStart);
+$('evalCopy').addEventListener('click', async () => {
+  if (!EV.last) return;
+  const R = EV.last.R, lines = Object.entries(R).map(([k, v]) => `${k}\t${v.toFixed(3)}`);
+  lines.push('', 'x_in\tdirection\tforce_N\tsqueeze_N\tcontact_area_mm2');
+  for (const [dir, list] of [['in', EV.last.fw], ['out', EV.last.bw]]) for (const s of list) lines.push(`${s.x.toFixed(3)}\t${dir}\t${s.F.toFixed(4)}\t${s.fn.toFixed(4)}\t${(s.area*1e6).toFixed(2)}`);
+  try { await navigator.clipboard.writeText(lines.join('\n')); $('evalCopy').textContent = 'Copied'; setTimeout(() => $('evalCopy').textContent = 'Copy data', 1500); } catch (e) {}
+});
+
+/* ---------- page text (normal / ?mode=demo) ---------- */
+const DEMO_MODE = new URLSearchParams(location.search).get('mode') === 'demo';
+function applyText() {
+  const pick = k => TEXT[k + (DEMO_MODE ? '_demo' : '_default')] ?? TEXT[k + '_default'] ?? '';
+  $('pageTitle').textContent = pick('title'); document.title = pick('title');
+  $('lgSpeed').textContent = pick('speed'); $('lgSize').textContent = pick('objectSize'); $('lgXsec').textContent = pick('crossSection');
+  $('noteText').textContent = pick('explanation');
+}
+applyText();
+
+/* ---------- cross-sections: a list in the dropdown, saved inside the project ---------- */
+const XS = { list: [{ name: 'Blocks (built in)', src: DEFAULT_TUBE, builtin: true }], cur: 0 };
+const xsCmp = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+function xsSortTo(item) { XS.list.sort(xsCmp); return Math.max(0, XS.list.indexOf(item)); }   // alphabetical; returns the item's new position
+function xsRender() {
+  const s = $('xsSel');
+  s.innerHTML = XS.list.map((_, i) => `<option value="${i}"></option>`).join('');
+  [...s.options].forEach((o, i) => o.textContent = XS.list[i].name);
+  s.value = XS.cur; $('xsRemove').disabled = XS.list.length < 2;
+}
+async function xsSelect(i) {
+  XS.cur = Math.max(0, Math.min(XS.list.length - 1, i)); xsRender();
+  await loadTube(XS.list[XS.cur].src);
+}
+$('xsSel').addEventListener('change', e => xsSelect(+e.target.value));
+$('xsAdd').addEventListener('click', () => $('tubeFile').click());
+$('tubeFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  let last = null;
+  for (const f of files) XS.list.push(last = { name: f.name.replace(/\.[^.]+$/, ''), src: await fileURL(f) });
+  await xsSelect(xsSortTo(last));
+});
+$('xsRemove').addEventListener('click', async () => {
+  if (XS.list.length < 2) return;
+  XS.list.splice(XS.cur, 1); await xsSelect(Math.min(XS.cur, XS.list.length - 1));
+});
+xsRender();
+// ?mode=demo: open DEMO_PROJECT automatically
+async function openDemoProject() {
+  if (isHttp) {
+    try { const url = new URL(DEMO_PROJECT, location.href), r = await fetch(url); if (!r.ok) throw new Error(r.status);
+      await openProject(new File([await r.blob()], DEMO_PROJECT), null, url.href); }
+    catch (e) { say(`Couldn’t load ${DEMO_PROJECT} next to this page.`, true); }
+    return;
+  }
+  // from disk: reuse the file picked last time if the browser still allows it, otherwise offer one button
+  const h = await kv.get('demoHandle');
+  try { if (h && (await h.queryPermission({ mode: 'read' })) === 'granted') { await openProject(await h.getFile(), h); return; } } catch (e) {}
+  const b = $('demoOpen'); b.textContent = `Open ${DEMO_PROJECT}`; b.hidden = false;
+  b.onclick = async () => {
+    b.hidden = true;
+    try { if (h && (await h.requestPermission({ mode: 'read' })) === 'granted') { await openProject(await h.getFile(), h); return; } } catch (e) {}
+    await openProjectPicker();
+  };
+}
+loadTube(DEFAULT_TUBE).then(async () => { requestAnimationFrame(frame); if (DEMO_MODE) await openDemoProject(); else await openFromUrl(); });
+}
+</script>
+</body>
+</html>
