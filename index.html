@@ -163,7 +163,7 @@ input[type=file]{font-size:14px;width:100%;margin-top:4px}
       <p class="err" id="err"></p>
     </fieldset>
     <fieldset>
-      <legend>Tightness</legend>
+      <legend id="lgView">View</legend>
       <label class="check"><input type="checkbox" id="pmap"> Pressure map</label>
       <select id="mode" hidden aria-hidden="true">
         <option value="plain">Plain (fastest)</option>
@@ -190,6 +190,8 @@ input[type=file]{font-size:14px;width:100%;margin-top:4px}
       <input type="range" id="texStr" min="0" max="1" step="0.05" value="0.4">
       <label for="texTile">Texture tile size <span class="val" id="texTileOut"></span></label>
       <input type="range" id="texTile" min="0.03" max="1" step="0.01" value="0.15">
+      <label for="objOp">Object opacity <span class="val" id="objOpOut"></span></label>
+      <input type="range" id="objOp" min="0.05" max="1" step="0.05" value="1">
       <label for="len">Size <span class="val" id="sizeOut"></span></label>
       <input type="range" id="len" min="0.1" max="4" step="0.01" value="0.65">
       <label for="off">Vertical offset (in, + is up)</label>
@@ -247,6 +249,7 @@ input[type=file]{font-size:14px;width:100%;margin-top:4px}
       </div>
       <label class="check"><input type="checkbox" id="anchor" checked> Left end held lengthwise (free to move up/down)</label>
       <label class="check"><input type="checkbox" id="bonded"> Outer surface bonded to housing</label>
+      <label class="check"><input type="checkbox" id="flipX"> Flip the profile left-to-right</label>
       <label class="check"><input type="checkbox" id="cap" checked> Cap on the right end (open at the channel)</label>
     </fieldset>
   </div>
@@ -282,10 +285,13 @@ const TEXT = {
   speed_demo: 'Thrust Speed',
 
   objectSize_default: 'Object size',
-  objectSize_demo: '"Shape" Size',
+  objectSize_demo: 'Shape size',
 
   crossSection_default: 'Cross-section',
   crossSection_demo: 'Sleeve',
+
+  view_default: 'View',
+  view_demo: 'Tightness',
 
   explanation_default: 'How it works: each half of the cross-section is treated as a ring of silicone revolved around the tube’s centreline, so it has to stretch around its circumference as well as along the slice. The tube sits in a rigid housing: by default its outer surface can slide along the housing (using the friction setting), its left end is held lengthwise but free to move up and down, and a cap stops the right end from moving past the end of the housing; these can be changed under Tube profile. The object is silicone too, with its own hardness, and is pushed through by its centre (tick Rigid for a hard object). Shore 00 hardness is converted to stiffness with approximate published values for platinum silicones; forces are for comparing shapes and designs, not exact values.',
   explanation_demo: 'Choose a Sleeve, then press play to watch it respond as the "shape" passes through. Turn on the pressure map to see where the "shape" is squeezed hardest, or press Evaluate to measure variance, tightness, and ease of penetration.',
@@ -377,6 +383,13 @@ function sample(s, w, h, x, y) {
 /* ---------- tube & mesh ---------- */
 let tube = null, obj = null, sim = null, bgImg = null;
 function processTube(P, ppi) {
+  if ($('flipX').checked) {   // mirror the profile left-to-right
+    const d = P.d, w = P.w;
+    for (let y = 0; y < P.h; y++) for (let x = 0; x < (w >> 1); x++) {
+      const a = 4*(y*w + x), b = 4*(y*w + w - 1 - x);
+      for (let c = 0; c < 4; c++) { const v = d[a+c]; d[a+c] = d[b+c]; d[b+c] = v; }
+    }
+  }
   const m = dominantMask(P); if (!m) throw new Error('No coloured silicone found in that image.');
   const c = crop(m, P.w, P.h, 0); if (!c || c.cw < 20 || c.ch < 10) throw new Error('Silicone area is too small.');
   // extra solid wall above and below the profile
@@ -1027,6 +1040,7 @@ function glDraw(list, ox, s2p, plain, smax) {
     gl.drawArrays(gl.TRIANGLES, 0, nv);
   }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.globalAlpha = list.length === 1 && list[0].alpha != null ? list[0].alpha : 1;
   ctx.drawImage(G.c, 0, 0, cv.width, cv.height); ctx.restore();
   return true;
 }
@@ -1053,7 +1067,9 @@ function draw() {
     ctx.save(); ctx.beginPath(); ctx.rect(gut, top, W - gut, tubeH); ctx.clip();
     ctx.globalAlpha = +$('bgOp').value;
     const dx = (+$('bgX').value || 0) * s.w / bgImg.naturalWidth, dy = (+$('bgY').value || 0) * s.h / bgImg.naturalHeight;   // offsets in the background image's own pixels
-    ctx.drawImage(bgImg, X((dx - s.x0) / pp), top + (s.add - s.y0 + dy) / pp * k, s.w / pp * k, s.h / pp * k);
+    const bx = X((dx - s.x0) / pp), by = top + (s.add - s.y0 + dy) / pp * k, bw = s.w / pp * k, bh = s.h / pp * k;
+    if ($('flipX').checked) { ctx.translate(bx + bw/2, 0); ctx.scale(-1, 1); ctx.drawImage(bgImg, -bw/2, by, bw, bh); }   // mirrored with the profile
+    else ctx.drawImage(bgImg, bx, by, bw, bh);
     ctx.restore();
   }
   ctx.fillStyle = '#2b3036'; ctx.fillRect(x0 - 2, top - 7, x1 - x0 + 4, 7); ctx.fillRect(x0 - 2, top + tubeH, x1 - x0 + 4, 7);
@@ -1115,7 +1131,8 @@ function draw() {
       ctx.stroke(); }
   }
   // object drawn in front of the tube, each with its own outline
-  if (soft) fill(list[1]);
+  const objAlpha = Math.max(0.05, Math.min(1, +$('objOp').value || 1));   // object opacity (Advanced → Object)
+  if (soft) fill({ ...list[1], alpha: objAlpha });
   else {
     const sp = st.len / obj.cw * k, ow = obj.w*sp, oh = obj.h*sp, cx = X(st.x), cy = top + (tube.Hin/2 - st.off)*k;
     // rigid object drawn at screen resolution with the same supersampling as the mesh (edge pixels = share of subsamples inside)
@@ -1147,7 +1164,7 @@ function draw() {
       tg.drawImage(obj.prC, 0, 0, spr.c.width, spr.c.height); tg.globalCompositeOperation = 'source-over';
       out = spr.t;
     }
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(out, gx, gy); ctx.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = objAlpha; ctx.drawImage(out, gx, gy); ctx.restore();
   }
   // where the silicone touches the object, draw its edge in front (on the silicone side, never over the object)
   {
@@ -1268,6 +1285,7 @@ function hardLabel(s) {
   return `≈ Shore A ${Math.round(A)} · ≈ ${kpa}`;
 }
 const outs = () => {
+  $('objOpOut').textContent = `${Math.round(+$('objOp').value*100)}%`;
   $('texTileOut').textContent = `${(+$('texTile').value).toFixed(2)} in`;
   $('edgeWOut').textContent = `${(+$('edgeW').value).toFixed(2).replace(/\.?0+$/, '')} px`;
   $('texStrOut').textContent = `${Math.round(+$('texStr').value*100)}%`;
@@ -1280,7 +1298,7 @@ const outs = () => {
   $('oshore').disabled = isRigid(); $('objPr').disabled = !isRigid();
   $('legend').hidden = $('mode').value === 'plain';
 };
-['spd', 'fric', 'smax', 'shore', 'oshore', 'mode', 'aa', 'texStr', 'edgeW', 'texTile'].forEach(id => $(id).addEventListener('input', outs)); outs();
+['spd', 'fric', 'smax', 'shore', 'oshore', 'mode', 'aa', 'texStr', 'edgeW', 'texTile', 'objOp'].forEach(id => $(id).addEventListener('input', outs)); outs();
 $('objPr').addEventListener('change', () => { if (obj) { obj.prD = null; obj.prF = null; } });
 $('mode').addEventListener('change', () => { clearHeat(); outs(); });
 $('texFile').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { setTexture(await loadImg(await fileURL(f))); srcMeta.tex = fileMeta(f); } catch (er) { $('err').textContent = 'Could not read that texture image.'; } });
@@ -1302,6 +1320,7 @@ $('bgFile').addEventListener('change', async e => { const f = e.target.files[0];
 $('bgClear').addEventListener('click', () => { bgImg = null; srcMeta.bg = null; $('bgFile').value = ''; });
 $('ppi').addEventListener('change', () => { if (tube) loadTube(tube.src); });
 $('wall').addEventListener('change', () => { if (tube) loadTube(tube.src); });
+$('flipX').addEventListener('change', () => { if (tube) loadTube(tube.src); });
 ['anchor', 'bonded'].forEach(id => $(id).addEventListener('change', resetSim));
 // drag the object
 let drag = null;
@@ -1323,7 +1342,7 @@ setObject(presetObject('Ball'), PRESETS.Ball.len);
 // Settings are saved as values; images are saved by file name and must sit in the same folder as the .tube.json.
 // Hosted over http(s): images are fetched by relative path. Opened from disk (file://): the folder is searched
 // (remembered folder if the browser still allows it, otherwise you pick it, starting in the project's folder).
-const SET_IDS = ['bgCol', 'texTile', 'edgeW', 'texStr', 'edgeCol', 'limL', 'aa', 'edge', 'lim', 'res', 'ppi', 'wall', 'anchor', 'bonded', 'cap', 'bgOp', 'bgX', 'bgY', 'oshore', 'rigid', 'off', 'spd', 'loop', 'shore', 'fric', 'mode', 'smax', 'wire', 'objPr'];
+const SET_IDS = ['flipX', 'objOp', 'bgCol', 'texTile', 'edgeW', 'texStr', 'edgeCol', 'limL', 'aa', 'edge', 'lim', 'res', 'ppi', 'wall', 'anchor', 'bonded', 'cap', 'bgOp', 'bgX', 'bgY', 'oshore', 'rigid', 'off', 'spd', 'loop', 'shore', 'fric', 'mode', 'smax', 'wire', 'objPr'];
 const srcMeta = { tube: null, obj: null, bg: null, tex: null };
 let projHandle = null, projName = '';
 const fileMeta = f => f ? { name: f.name, size: f.size, lastModified: f.lastModified } : null;
@@ -1616,7 +1635,7 @@ const DEMO_MODE = new URLSearchParams(location.search).get('mode') === 'demo';
 function applyText() {
   const pick = k => TEXT[k + (DEMO_MODE ? '_demo' : '_default')] ?? TEXT[k + '_default'] ?? '';
   $('pageTitle').textContent = pick('title'); document.title = pick('title');
-  $('lgSpeed').textContent = pick('speed'); $('lgSize').textContent = pick('objectSize'); $('lgXsec').textContent = pick('crossSection');
+  $('lgSpeed').textContent = pick('speed'); $('lgSize').textContent = pick('objectSize'); $('lgXsec').textContent = pick('crossSection'); $('lgView').textContent = pick('view');
   $('noteText').textContent = pick('explanation');
 }
 applyText();
